@@ -1,0 +1,395 @@
+#include "MainWindow.h"
+
+#include <AboutWindow.h>
+#include <Alert.h>
+#include <Catalog.h>
+#include <Directory.h>
+#include <Entry.h>
+#include <FilePanel.h>
+#include <LayoutBuilder.h>
+#include <Menu.h>
+#include <MenuBar.h>
+#include <MenuItem.h>
+#include <Path.h>
+#include <TabView.h>
+
+#include <sys/stat.h>
+
+#include <thread>
+
+#include "App.h"
+#include "AlbumArtView.h"
+#include "FolderListWindow.h"
+#include "FoldersView.h"
+#include "HistoryView.h"
+#include "IdentifyView.h"
+#include "Indexes.h"
+#include "Messages.h"
+#include "QueryFile.h"
+#include "ReplayGainView.h"
+#include "TodoView.h"
+#include "Version.h"
+#include "WelcomeWindow.h"
+
+
+#undef B_TRANSLATION_CONTEXT
+#define B_TRANSLATION_CONTEXT "MainWindow"
+
+
+static const struct {
+	const char*	name;
+	const char*	predicate;
+} kQueries[] = {
+	{ "Pantry - needs review", "Pantry:Status==\"Needs review\"" },
+	{ "Pantry - identified", "Pantry:Status==\"Identified\"" },
+	{ "Pantry - low confidence", "Pantry:Confidence<80" },
+};
+
+
+// Tells the window when another tab is shown, so the Folders and History tabs can refresh.
+class Tabs : public BTabView {
+public:
+	Tabs(const char* name, button_width width)
+		:
+		BTabView(name, width)
+	{
+	}
+
+	virtual void Select(int32 index)
+	{
+		BTabView::Select(index);
+		if (Window() != NULL)
+			Window()->PostMessage(kMsgTabChanged);
+	}
+};
+
+
+MainWindow::MainWindow()
+	:
+	BWindow(BRect(80, 80, 980, 700), B_TRANSLATE_SYSTEM_NAME("Pantry"), B_TITLED_WINDOW,
+		B_AUTO_UPDATE_SIZE_LIMITS),
+	fCancelIndex(false)
+{
+	BMenuBar* bar = new BMenuBar("menus");
+	_BuildMenus(bar);
+
+	fIdentify = new IdentifyView();
+	fArt = new AlbumArtView(fIdentify);
+	fGain = new ReplayGainView(BMessenger(fIdentify));
+	fFolders = new FoldersView();
+	fTodo = new TodoView();
+	fHistory = new HistoryView();
+	fTabs = new Tabs("tabs", B_WIDTH_FROM_LABEL);
+	fTabs->AddTab(fIdentify);
+	fTabs->TabAt(0)->SetLabel(B_TRANSLATE("Identify and tag"));
+	fTabs->AddTab(fArt);
+	fTabs->TabAt(1)->SetLabel(B_TRANSLATE("Album art"));
+	fTabs->AddTab(fGain);
+	fTabs->TabAt(2)->SetLabel(B_TRANSLATE("ReplayGain"));
+	fTabs->AddTab(fTodo);
+	fTabs->TabAt(3)->SetLabel(B_TRANSLATE("To do"));
+	fTabs->AddTab(fFolders);
+	fTabs->TabAt(4)->SetLabel(B_TRANSLATE("Folders"));
+	fTabs->AddTab(fHistory);
+	fTabs->TabAt(5)->SetLabel(B_TRANSLATE("History"));
+
+	BLayoutBuilder::Group<>(this, B_VERTICAL, 0)
+		.Add(bar)
+		.Add(fTabs)
+	.End();
+
+	// the tab view's width comes from its labels, which would keep the window narrow
+	fTabs->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNLIMITED));
+	GetLayout()->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNLIMITED));
+	ResizeTo(be_plain_font->Size() * 90, be_plain_font->Size() * 72);
+	CenterOnScreen();
+}
+
+
+MainWindow::~MainWindow()
+{
+	delete fPanel;
+}
+
+
+void
+MainWindow::_BuildMenus(BMenu* bar)
+{
+	BMenu* file = new BMenu(B_TRANSLATE("Library"));
+	file->AddItem(new BMenuItem(B_TRANSLATE("Add music folder" B_UTF8_ELLIPSIS),
+		new BMessage(kMsgAddFolder), 'O'));
+	fFolderMenu = new BMenu(B_TRANSLATE("Remove music folder"));
+	file->AddItem(fFolderMenu);
+	file->AddItem(new BMenuItem(B_TRANSLATE("Rescan library"), new BMessage(kMsgRescan), 'R'));
+	file->AddItem(new BMenuItem(B_TRANSLATE("Look up matches"), new BMessage(kMsgLookUp), 'L'));
+	file->AddSeparatorItem();
+	file->AddItem(new BMenuItem(B_TRANSLATE("Set up indexes" B_UTF8_ELLIPSIS),
+		new BMessage(kMsgSetUpIndexes)));
+	BMenu* queries = new BMenu(B_TRANSLATE("Open query"));
+	for (const auto& query : kQueries) {
+		BMessage* open = new BMessage(kMsgOpenQuery);
+		open->AddString("name", query.name);
+		open->AddString("predicate", query.predicate);
+		queries->AddItem(new BMenuItem(query.name, open));
+	}
+	file->AddItem(queries);
+	file->AddSeparatorItem();
+	file->AddItem(new BMenuItem(B_TRANSLATE("About Pantry"), new BMessage(B_ABOUT_REQUESTED)));
+	file->AddItem(new BMenuItem(B_TRANSLATE("Quit"), new BMessage(B_QUIT_REQUESTED), 'Q'));
+	bar->AddItem(file);
+
+	BMenu* options = new BMenu(B_TRANSLATE("Options"));
+	fTwinsItem = new BMenuItem(B_TRANSLATE("Write both Audio: and Media: attributes"),
+		new BMessage(kMsgToggleTwins));
+	fTwinsItem->SetMarked(gSettings.twins);
+	options->AddItem(fTwinsItem);
+	fId3Menu = new BMenu(B_TRANSLATE("ID3 version for new tags"));
+	fId3Menu->SetRadioMode(true);
+	for (int version = 3; version <= 4; version++) {
+		BMessage* choose = new BMessage(kMsgId3Version);
+		choose->AddInt32("version", version);
+		BString label;
+		label.SetToFormat("ID3v2.%d", version);
+		BMenuItem* item = new BMenuItem(label.String(), choose);
+		item->SetMarked(gSettings.id3Version == version);
+		fId3Menu->AddItem(item);
+	}
+	options->AddItem(fId3Menu);
+	options->AddSeparatorItem();
+	options->AddItem(new BMenuItem(B_TRANSLATE("Show welcome guide"),
+		new BMessage(kMsgShowWelcome)));
+	bar->AddItem(options);
+
+	// menu items are rebuilt when folders change
+	for (const BString& folder : gSettings.folders) {
+		BMessage* remove = new BMessage(kMsgRemoveFolder);
+		remove->AddString("folder", folder);
+		fFolderMenu->AddItem(new BMenuItem(folder.String(), remove));
+	}
+}
+
+
+bool
+MainWindow::QuitRequested()
+{
+	fCancelIndex = true;
+	if (fFolderWindow != NULL && fFolderWindow->Lock())
+		fFolderWindow->Quit();
+	be_app->PostMessage(B_QUIT_REQUESTED);
+	return true;
+}
+
+
+void
+MainWindow::_AddFolder(const BMessage* message)
+{
+	entry_ref ref;
+	for (int32 i = 0; message->FindRef("refs", i, &ref) == B_OK; i++) {
+		BPath path(&ref);
+		BEntry entry(&ref, true);
+		struct stat st;
+		if (entry.GetStat(&st) != B_OK || !S_ISDIR(st.st_mode))
+			continue;
+		BString folder(path.Path());
+		bool known = false;
+		for (const BString& existing : gSettings.folders)
+			known = known || existing == folder;
+		if (known)
+			continue;
+		gSettings.folders.push_back(folder);
+		BMessage* remove = new BMessage(kMsgRemoveFolder);
+		remove->AddString("folder", folder);
+		fFolderMenu->AddItem(new BMenuItem(folder.String(), remove));
+	}
+	SaveSettings(gSettings);
+	if (fFolderWindow != NULL)
+		fFolderWindow->Refresh();
+	fTabs->Select(0);
+	fIdentify->Scan();
+}
+
+
+void
+MainWindow::_ShowTab()
+{
+	switch (fTabs->Selection()) {
+		case 1:
+			fArt->Show(fIdentify->CurrentAlbum());
+			break;
+		case 2:
+			fGain->Show(fIdentify->CurrentAlbum(), fIdentify->Albums());
+			break;
+		case 3:
+			fTodo->Show(fIdentify->Albums());
+			break;
+		case 4:
+			fFolders->Preview(fIdentify->Albums());
+			break;
+		case 5:
+			fHistory->Refresh();
+			break;
+	}
+}
+
+
+void
+MainWindow::_SetUpIndexes()
+{
+	std::vector<BString> folders = gSettings.folders;
+	BMessenger self(this);
+	std::thread([folders, self]() {
+		int32 added = 0, files = 0;
+		for (const BString& folder : folders) {
+			struct stat st;
+			if (stat(folder.String(), &st) != 0 || !VolumeSupportsQueries(st.st_dev))
+				continue;
+			for (int32 i = 0; i < kMusicIndexCount; i++) {
+				if (StateOf(st.st_dev, kMusicIndexes[i]) == INDEX_MISSING
+					&& AddIndex(st.st_dev, kMusicIndexes[i]) == B_OK)
+					added++;
+			}
+			std::atomic<bool> never(false);
+			ReindexResult result = Reindex(folder.String(), BMessenger(), never);
+			files += result.files;
+		}
+		BMessage done(kMsgIndexesDone);
+		done.AddInt32("added", added);
+		done.AddInt32("files", files);
+		self.SendMessage(&done);
+	}).detach();
+}
+
+
+void
+MainWindow::MessageReceived(BMessage* message)
+{
+	switch (message->what) {
+		case kMsgAddFolder:
+			if (fPanel == NULL) {
+				BMessage chosen(kMsgAddFolder + 1);
+				fPanel = new BFilePanel(B_OPEN_PANEL, new BMessenger(this), NULL,
+					B_DIRECTORY_NODE, true, &chosen);
+				fPanel->Window()->SetTitle(B_TRANSLATE("Choose your music folder"));
+			}
+			fPanel->Show();
+			break;
+
+		case kMsgAddFolder + 1:
+		case B_REFS_RECEIVED:
+			_AddFolder(message);
+			break;
+
+		case kMsgRemoveFolder:
+		{
+			BString folder = message->GetString("folder", "");
+			for (size_t i = 0; i < gSettings.folders.size(); i++) {
+				if (gSettings.folders[i] == folder)
+					gSettings.folders.erase(gSettings.folders.begin() + i);
+			}
+			BMenuItem* item = fFolderMenu->FindItem(folder.String());
+			if (item != NULL) {
+				fFolderMenu->RemoveItem(item);
+				delete item;
+			}
+			for (size_t i = 0; i < gSettings.hidden.size(); i++) {
+				if (gSettings.hidden[i] == folder)
+					gSettings.hidden.erase(gSettings.hidden.begin() + i);
+			}
+			SaveSettings(gSettings);
+			if (fFolderWindow != NULL)
+				fFolderWindow->Refresh();
+			fIdentify->Scan();
+			break;
+		}
+
+		case kMsgManageFolders:
+			if (fFolderWindow == NULL) {
+				fFolderWindow = new FolderListWindow(BMessenger(this));
+				fFolderWindow->Run();
+			}
+			fFolderWindow->Show();
+			fFolderWindow->Activate();
+			break;
+
+		case kMsgRescan:
+			fIdentify->Scan();
+			break;
+
+		case kMsgLookUp:
+			fIdentify->LookUpMatches();
+			break;
+
+		case kMsgShowAlbum:
+			fTabs->Select(0);
+			fIdentify->SelectAlbum(message->GetString("folder", ""));
+			break;
+
+		case kMsgTabChanged:
+			_ShowTab();
+			break;
+
+		case kMsgToggleTwins:
+			gSettings.twins = !gSettings.twins;
+			fTwinsItem->SetMarked(gSettings.twins);
+			SaveSettings(gSettings);
+			break;
+
+		case kMsgId3Version:
+			gSettings.id3Version = message->GetInt32("version", 3);
+			SaveSettings(gSettings);
+			break;
+
+		case kMsgShowWelcome:
+			(new WelcomeWindow(BMessenger(this)))->Show();
+			break;
+
+		case kMsgSetUpIndexes:
+			if (gSettings.folders.empty()) {
+				(new BAlert("", B_TRANSLATE("Choose a music folder first."), B_TRANSLATE("OK")))
+					->Go(NULL);
+				break;
+			}
+			_SetUpIndexes();
+			break;
+
+		case kMsgIndexesDone:
+		{
+			BString text;
+			text.SetToFormat(B_TRANSLATE("%d indexes added, %d files indexed. Queries such as "
+				"\"Open query\" now find your music quickly."),
+				(int)message->GetInt32("added", 0), (int)message->GetInt32("files", 0));
+			(new BAlert("", text.String(), B_TRANSLATE("OK")))->Go(NULL);
+			break;
+		}
+
+		case kMsgOpenQuery:
+		{
+			entry_ref ref;
+			if (WriteQueryFile(message->GetString("name", ""), message->GetString("predicate", ""),
+					ref) == B_OK)
+				OpenInTracker(ref);
+			break;
+		}
+
+		case B_ABOUT_REQUESTED:
+		{
+			BAboutWindow* about = new BAboutWindow(B_TRANSLATE_SYSTEM_NAME("Pantry"),
+				"application/x-vnd.OJDorson-Pantry");
+			about->AddCopyright(2026, "O. J. Dorson");
+			about->SetVersion(PANTRY_VERSION);
+			about->AddDescription(B_TRANSLATE("Identify, tag and organise your music library."));
+			about->AddExtraInfo("development@thedorsons.com");
+			about->Show();
+			break;
+		}
+
+		case B_SIMPLE_DATA:
+			// a folder dropped on the window joins the library
+			if (message->HasRef("refs"))
+				_AddFolder(message);
+			break;
+
+		default:
+			BWindow::MessageReceived(message);
+	}
+}
