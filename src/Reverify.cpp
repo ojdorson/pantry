@@ -192,11 +192,10 @@ VerifyAlbum(const Album& album, const std::atomic<bool>* cancel)
 						track.accurateRip = AccurateRipMatch(ar, i, v1, v2, version);
 					}
 				}
-				// the first and last tracks' checksums in CTDB aren't plain ones
-				if (result.ctdbKnown && i != 0 && i != count - 1) {
+				if (result.ctdbKnown) {
 					uint32 crc;
 					if (SamplesCRC(wavs[i], crc))
-						track.ctdb = CTDBMatch(ctdb, i, crc);
+						track.ctdb = CTDBMatchTrack(ctdb, i, count, wavs[i], crc);
 				}
 				result.accurateRipMatches += track.accurateRip >= 0;
 				result.ctdbMatches += track.ctdb >= 0;

@@ -307,6 +307,7 @@ GenreView::MessageReceived(BMessage* message)
 			if (found == fRows.end() || genre.IsEmpty())
 				break;
 			const Group& group = fGroups[found->second];
+			genre = fList.Clean(genre.String()).value.c_str();
 			std::vector<std::pair<BString, BString>> changes;
 			for (const BString& path : group.paths)
 				changes.push_back({ path, genre });
