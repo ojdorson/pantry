@@ -21,6 +21,9 @@ struct Proposal {
 // Scores a release against an album. The tags' own MusicBrainz IDs count most, then
 // the track count, then how alike the titles are.
 void BuildProposal(const Album& album, const MBRelease& release, Proposal& proposal);
+// How alike two titles are, 0 to 1.
+double Alike(const BString& a, const BString& b);
+
 // "Certain", "Likely", "Best guess" or "Weak".
 const char* ConfidenceWord(int32 confidence);
 

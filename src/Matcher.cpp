@@ -26,7 +26,7 @@ Simple(const BString& text)
 
 
 // Dice coefficient on word pairs; 1 for equal text.
-static double
+double
 Alike(const BString& a, const BString& b)
 {
 	BString x = Simple(a), y = Simple(b);

@@ -3,16 +3,16 @@ TYPE = APP
 APP_MIME_SIG = application/x-vnd.OJDorson-PantryTest
 
 APP = History Indexes ReplayGain Cover QueryFile Writer Library \
-	MusicBrainz Matcher Organize Playlist Layout Settings
+	MusicBrainz Matcher GapFill Organize Playlist Layout Settings
 CORE = ../../mediamise-core
 SRCS = $(addprefix ../src/, $(addsuffix .cpp, $(APP))) \
 	$(CORE)/tags/Attributes.cpp $(CORE)/tags/Fields.cpp $(CORE)/tags/Payload.cpp \
-	$(CORE)/tags/Process.cpp $(CORE)/tags/TagIO.cpp $(CORE)/suite/Suite.cpp pantry-test.cpp
-LIBS = be tracker shared tag $(STDCPPLIBS)
+	$(CORE)/tags/Process.cpp $(CORE)/tags/TagIO.cpp $(CORE)/suite/Suite.cpp $(CORE)/genres/Genres.cpp $(CORE)/genres/DefaultGenres.cpp pantry-test.cpp
+LIBS = be translation tracker shared tag $(STDCPPLIBS)
 SYSTEM_INCLUDE_PATHS = /boot/system/develop/headers/private/shared \
 	/boot/system/develop/headers/private/storage \
 	/boot/system/develop/headers
-LOCAL_INCLUDE_PATHS = ../src $(CORE)/tags $(CORE)/suite
+LOCAL_INCLUDE_PATHS = ../src $(CORE)/tags $(CORE)/suite $(CORE)/genres
 COMPILER_FLAGS = -DPANTRY_FAULTS
 WARNINGS = ALL
 DEVEL_DIRECTORY := \

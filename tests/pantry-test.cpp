@@ -18,6 +18,7 @@
 #include "Matcher.h"
 #include "MusicBrainz.h"
 #include "Organize.h"
+#include "GapFill.h"
 #include "Settings.h"
 #include "Payload.h"
 #include "Playlist.h"
@@ -349,6 +350,51 @@ main(int argc, char** argv)
 		printf("mb: %s '%s' by '%s' %s tracks=%d\n", strerror(status), release.title.String(),
 			release.artist.String(), release.date.String(), (int)release.tracks.size());
 		return status == B_OK ? 0 : 1;
+	}
+	if (command == "gaps") {
+		// an album of three tracks against a release: what would be filled, and what not
+		Album album;
+		const char* titles[] = { "One", "Two", "Three" };
+		for (int i = 0; i < 3; i++) {
+			Track track;
+			track.path << "/x/" << i;
+			track.readable = true;
+			track.tags.values[F_TITLE] = titles[i];
+			track.tags.values[F_TRACK] << i + 1;
+			track.tags.lengthMs = 200000;
+			if (i == 0)
+				track.tags.values[F_COMPOSER] = "Kept Composer";
+			if (i == 1)
+				track.tags.values[F_GENRE] = "Misc";
+			if (i == 2) {
+				track.tags.values[F_GENRE] = "Rock";
+				track.tags.values[F_TITLE] = "Three (a different song)";
+			}
+			album.tracks.push_back(track);
+		}
+		Proposal proposal;
+		proposal.release.id = "rel";
+		proposal.release.genre = "hip hop";
+		for (int i = 0; i < 3; i++) {
+			MBTrack track;
+			track.position = i + 1;
+			track.title = i == 2 ? "Three" : titles[i];
+			track.composer = "New Composer";
+			track.isrc = "US0000000";
+			track.recordingID = "rec";
+			track.lengthMs = i == 2 ? 100000 : 201000;
+			proposal.release.tracks.push_back(track);
+			proposal.match.push_back(i);
+		}
+		proposal.confidence = 90;
+		std::vector<WriteJob> jobs;
+		GapCounts counts;
+		FindGaps(album, proposal, GenreList::Builtin(), jobs, counts);
+		printf("jobs=%d composer=%d isrc=%d genre=%d skipped=%d keep=%d first=%s misc=%s\n",
+			(int)jobs.size(), (int)counts.composer, (int)counts.isrc, (int)counts.genre,
+			(int)counts.skipped, (int)jobs[0].tags[F_COMPOSER].IsEmpty(),
+			jobs[0].tags[F_ISRC].String(), jobs[1].tags[F_GENRE].String());
+		return 0;
 	}
 	fprintf(stderr, "usage: pantry-test read|write|undo|scan|match|plan|payload|recover|mb\n");
 	return 2;

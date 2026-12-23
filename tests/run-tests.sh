@@ -193,6 +193,8 @@ $T undo "$MNT/Lists/Sub/rel.m3u8" >/dev/null
 check "undo restores playlist" 'grep -q "^../../Songs/Old/a.mp3" "$MNT/Lists/Sub/rel.m3u8"'
 rm -f $HOME/Development/pantry-test/mix.orig
 
+echo "== gap filling"
+check "gaps filled by the rules" '[ "$($T gaps)" = "jobs=2 composer=1 isrc=2 genre=2 skipped=1 keep=1 first=US0000000 misc=Hip-Hop" ]'
 echo "== performance"
 mkdir -p "$MNT/Big"
 for i in $(seq 1 40); do mkdir -p "$MNT/Big/Album $i"; done
