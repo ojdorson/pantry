@@ -21,6 +21,11 @@
 #include "AlbumArtView.h"
 #include "FolderListWindow.h"
 #include "FoldersView.h"
+#include <Screen.h>
+
+#include <algorithm>
+
+#include "AdvancedWindow.h"
 #include "DuplicatesView.h"
 #include "GapView.h"
 #include "VerifyView.h"
@@ -118,7 +123,9 @@ MainWindow::MainWindow()
 	// the tab view's width comes from its labels, which would keep the window narrow
 	fTabs->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNLIMITED));
 	GetLayout()->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNLIMITED));
-	ResizeTo(be_plain_font->Size() * 90, be_plain_font->Size() * 72);
+	BScreen screen(this);
+	ResizeTo(std::min(be_plain_font->Size() * 90, screen.Frame().Width() - 60),
+		std::min(be_plain_font->Size() * 72, screen.Frame().Height() - 90));
 	CenterOnScreen();
 }
 
@@ -139,6 +146,8 @@ MainWindow::_BuildMenus(BMenu* bar)
 	file->AddItem(fFolderMenu);
 	file->AddItem(new BMenuItem(B_TRANSLATE("Rescan library"), new BMessage(kMsgRescan), 'R'));
 	file->AddItem(new BMenuItem(B_TRANSLATE("Look up matches"), new BMessage(kMsgLookUp), 'L'));
+	file->AddItem(new BMenuItem(B_TRANSLATE("Advanced tagging" B_UTF8_ELLIPSIS),
+		new BMessage(kMsgAdvanced), 'T'));
 	file->AddSeparatorItem();
 	file->AddItem(new BMenuItem(B_TRANSLATE("Set up indexes" B_UTF8_ELLIPSIS),
 		new BMessage(kMsgSetUpIndexes)));
@@ -392,6 +401,17 @@ MainWindow::MessageReceived(BMessage* message)
 			gSettings.id3Version = message->GetInt32("version", 3);
 			SaveSettings(gSettings);
 			break;
+
+		case kMsgAdvanced:
+		{
+			AlbumPointer album = fIdentify->CurrentAlbum();
+			if (album.get() == NULL) {
+				(new BAlert("", B_TRANSLATE("Choose an album first."), B_TRANSLATE("OK")))->Go(NULL);
+				break;
+			}
+			(new AdvancedWindow(album, BMessenger(fIdentify)))->Show();
+			break;
+		}
 
 		case kMsgShowGenres:
 		{

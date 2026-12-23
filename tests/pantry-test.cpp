@@ -424,6 +424,17 @@ main(int argc, char** argv)
 				(int)track.lengthMs, track.composer.String());
 		return 0;
 	}
+	if (command == "discogs-search" && argc > 3) {
+		std::vector<MBRelease> found;
+		status_t status = DiscogsSearch(argv[2], argv[3], 0, found);
+		printf("%s: %d releases\n", strerror(status), (int)found.size());
+		for (const MBRelease& release : found)
+			printf("  %s '%s' by '%s' %s tracks=%d genre='%s' composer1='%s'\n",
+				release.id.String(), release.title.String(), release.artist.String(),
+				release.date.String(), (int)release.tracks.size(), release.genre.String(),
+				release.tracks.empty() ? "" : release.tracks[0].composer.String());
+		return 0;
+	}
 	if (command == "combine") {
 		Album album;
 		for (int i = 0; i < 2; i++) {

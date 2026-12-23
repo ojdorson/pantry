@@ -38,7 +38,7 @@ VerifyView::VerifyView()
 		B_TRUNCATE_END), 1);
 	fList->AddColumn(new BStringColumn(B_TRANSLATE("Result"), em * 14, em * 6, em * 30,
 		B_TRUNCATE_END), 2);
-	fList->AddColumn(new BStringColumn(B_TRANSLATE("AccurateRip"), em * 6, em * 4, em * 12,
+	fList->AddColumn(new BStringColumn(B_TRANSLATE("AccurateRip"), em * 8, em * 8, em * 12,
 		B_TRUNCATE_END, B_ALIGN_RIGHT), 3);
 	fList->AddColumn(new BStringColumn(B_TRANSLATE("CTDB"), em * 5, em * 4, em * 12,
 		B_TRUNCATE_END, B_ALIGN_RIGHT), 4);

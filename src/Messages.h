@@ -45,6 +45,7 @@ const uint32 kMsgIndexesDone = 'ixDn';
 const uint32 kMsgOpenQuery = 'opQy';		// "name", "predicate"
 const uint32 kMsgRemoveFolder = 'rmFd';
 const uint32 kMsgShowGenres = 'shGn';
+const uint32 kMsgAdvanced = 'adTg';
 const uint32 kMsgGenresChanged = 'gnCg';
 
 
