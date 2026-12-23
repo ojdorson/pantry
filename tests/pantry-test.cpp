@@ -19,6 +19,8 @@
 #include "MusicBrainz.h"
 #include "Organize.h"
 #include "GapFill.h"
+#include "Reverify.h"
+#include "Suite.h"
 #include "Settings.h"
 #include "Payload.h"
 #include "Playlist.h"
@@ -350,6 +352,52 @@ main(int argc, char** argv)
 		printf("mb: %s '%s' by '%s' %s tracks=%d\n", strerror(status), release.title.String(),
 			release.artist.String(), release.date.String(), (int)release.tracks.size());
 		return status == B_OK ? 0 : 1;
+	}
+	if (command == "verify" && argc > 2) {
+		// verify <folder>: AccurateRip and CTDB for each album found, no disc
+		std::atomic<bool> cancel(false);
+		ScanFolder(argv[2], cancel, 2, [&](AlbumPointer album) {
+			BString why;
+			if (!CanVerify(*album, why)) {
+				printf("album '%s': not checked (%s)\n", album->name.String(), why.String());
+				return;
+			}
+			VerifyResult r = VerifyAlbum(*album, &cancel);
+			printf("album '%s': state=%d ar=%d/%d%s ctdb=%d/%d%s %s\n", album->name.String(),
+				(int)r.state, (int)r.accurateRipMatches, (int)r.tracks.size(),
+				r.accurateRipKnown ? "" : "(unknown)", (int)r.ctdbMatches, (int)r.tracks.size(),
+				r.ctdbKnown ? "" : "(unknown)", r.note.String());
+		});
+		return 0;
+	}
+	if (command == "fillgaps" && argc > 2) {
+		// fillgaps <folder> [write]: what a lookup would fill in; with "write", does it
+		std::atomic<bool> cancel(false);
+		const bool write = argc > 3 && BString(argv[3]) == "write";
+		ScanFolder(argv[2], cancel, 2, [&](AlbumPointer album) {
+			std::vector<Proposal> all;
+			status_t status = FindReleases(*album, all);
+			if (status != B_OK) {
+				printf("album '%s': %s\n", album->name.String(), strerror(status));
+				return;
+			}
+			std::vector<WriteJob> jobs;
+			GapCounts counts;
+			FindGaps(*album, all[0], GenreList::Make(UserGenres()), jobs, counts);
+			printf("album '%s': %s %d: composer=%d isrc=%d recording=%d genre=%d skipped=%d jobs=%d\n",
+				album->name.String(), ConfidenceWord(all[0].confidence), (int)all[0].confidence,
+				(int)counts.composer, (int)counts.isrc, (int)counts.recording, (int)counts.genre,
+				(int)counts.skipped, (int)jobs.size());
+			if (write && all[0].confidence >= 80) {
+				WriteOptions options;
+				for (const WriteJob& job : jobs) {
+					BString error;
+					if (ApplyJob(job, options, error) != B_OK)
+						printf("  failed %s: %s\n", job.path.String(), error.String());
+				}
+			}
+		});
+		return 0;
 	}
 	if (command == "gaps") {
 		// an album of three tracks against a release: what would be filled, and what not

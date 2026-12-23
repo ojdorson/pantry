@@ -22,6 +22,7 @@
 #include "FolderListWindow.h"
 #include "FoldersView.h"
 #include "GapView.h"
+#include "VerifyView.h"
 #include "GenreView.h"
 #include "GenresWindow.h"
 #include "HistoryView.h"
@@ -82,6 +83,7 @@ MainWindow::MainWindow()
 	fFolders = new FoldersView();
 	fGenres = new GenreView(BMessenger(fIdentify));
 	fGaps = new GapView(BMessenger(fIdentify));
+	fVerify = new VerifyView();
 	fTodo = new TodoView();
 	fHistory = new HistoryView();
 	fTabs = new Tabs("tabs", B_WIDTH_FROM_LABEL);
@@ -95,12 +97,14 @@ MainWindow::MainWindow()
 	fTabs->TabAt(3)->SetLabel(B_TRANSLATE("Genres"));
 	fTabs->AddTab(fGaps);
 	fTabs->TabAt(4)->SetLabel(B_TRANSLATE("Fill gaps"));
+	fTabs->AddTab(fVerify);
+	fTabs->TabAt(5)->SetLabel(B_TRANSLATE("Verify rips"));
 	fTabs->AddTab(fTodo);
-	fTabs->TabAt(5)->SetLabel(B_TRANSLATE("To do"));
+	fTabs->TabAt(6)->SetLabel(B_TRANSLATE("To do"));
 	fTabs->AddTab(fFolders);
-	fTabs->TabAt(6)->SetLabel(B_TRANSLATE("Folders"));
+	fTabs->TabAt(7)->SetLabel(B_TRANSLATE("Folders"));
 	fTabs->AddTab(fHistory);
-	fTabs->TabAt(7)->SetLabel(B_TRANSLATE("History"));
+	fTabs->TabAt(8)->SetLabel(B_TRANSLATE("History"));
 
 	BLayoutBuilder::Group<>(this, B_VERTICAL, 0)
 		.Add(bar)
@@ -237,12 +241,15 @@ MainWindow::_ShowTab()
 			fGaps->Show(fIdentify->Albums());
 			break;
 		case 5:
-			fTodo->Show(fIdentify->Albums());
+			fVerify->Show(fIdentify->Albums());
 			break;
 		case 6:
-			fFolders->Preview(fIdentify->Albums());
+			fTodo->Show(fIdentify->Albums());
 			break;
 		case 7:
+			fFolders->Preview(fIdentify->Albums());
+			break;
+		case 8:
 			fHistory->Refresh();
 			break;
 	}

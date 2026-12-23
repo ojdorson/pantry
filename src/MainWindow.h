@@ -20,6 +20,7 @@ class HistoryView;
 class TodoView;
 class GenreView;
 class GapView;
+class VerifyView;
 class GenresWindow;
 class IdentifyView;
 
@@ -47,6 +48,7 @@ private:
 			TodoView*			fTodo;
 			GenreView*			fGenres;
 			GapView*			fGaps;
+			VerifyView*			fVerify;
 			BMessenger			fGenresWindow;
 			BFilePanel*			fPanel = NULL;
 			FolderListWindow*	fFolderWindow = NULL;

@@ -47,6 +47,7 @@ EnsureSuite()
 		return folders;
 	};
 	SuiteConfigure(setup);
+	SetSuiteAgent("Pantry/0.1 (Haiku)");
 }
 
 
