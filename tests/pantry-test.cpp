@@ -6,7 +6,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <Autolock.h>
 #include <File.h>
+#include <Locker.h>
 #include <atomic>
 #include <map>
 
@@ -433,6 +435,25 @@ main(int argc, char** argv)
 				release.id.String(), release.title.String(), release.artist.String(),
 				release.date.String(), (int)release.tracks.size(), release.genre.String(),
 				release.tracks.empty() ? "" : release.tracks[0].composer.String());
+		return 0;
+	}
+	if (command == "genres" && argc > 2) {
+		// genres <folder>: every spelling of genre, what it would become
+		std::atomic<bool> cancel(false);
+		std::map<std::string, int> counts;
+		BLocker lock;
+		ScanFolder(argv[2], cancel, 4, [&](AlbumPointer album) {
+			BAutolock locker(lock);
+			for (const Track& track : album->tracks)
+				counts[track.tags.values[F_GENRE].String()]++;
+		});
+		GenreList list = GenreList::Make(UserGenres());
+		for (const auto& entry : counts) {
+			GenreResult result = list.Clean(entry.first);
+			printf("%5d  %-34s -> %-34s %s%s\n", entry.second, entry.first.c_str(),
+				result.value.c_str(), result.unknown.empty() ? "" : "NEEDS A LOOK",
+				!result.unknown.empty() || result.value == entry.first ? "" : " (spelling)");
+		}
 		return 0;
 	}
 	if (command == "combine") {
