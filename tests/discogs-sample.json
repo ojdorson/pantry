@@ -1,0 +1,11 @@
+{"id": 249504, "title": "Never Gonna Give You Up", "year": 1987, "released": "1987-07-27", "country": "UK",
+ "artists": [{"name": "Rick Astley", "join": ""}],
+ "labels": [{"name": "RCA (2)", "catno": "PB 41447"}],
+ "genres": ["Electronic", "Pop"], "styles": ["Euro-Disco"],
+ "extraartists": [{"name": "Stock, Aitken, Waterman", "role": "Written-By"}],
+ "tracklist": [
+  {"position": "", "type_": "heading", "title": "Side one"},
+  {"position": "1", "type_": "track", "title": "Never Gonna Give You Up", "duration": "3:32",
+   "extraartists": [{"name": "Mike Stock (2)", "role": "Written-By"}, {"name": "Pete Waterman", "role": "Producer"}]},
+  {"position": "2", "type_": "track", "title": "Never Gonna Give You Up (Instrumental)", "duration": "3:30"}
+ ]}

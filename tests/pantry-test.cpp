@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <File.h>
 #include <atomic>
 #include <map>
 
@@ -18,6 +19,8 @@
 #include "Matcher.h"
 #include "MusicBrainz.h"
 #include "Organize.h"
+#include "Combine.h"
+#include "Discogs.h"
 #include "GapFill.h"
 #include "Reverify.h"
 #include "Suite.h"
@@ -397,6 +400,79 @@ main(int argc, char** argv)
 				}
 			}
 		});
+		return 0;
+	}
+	if (command == "discogs" && argc > 2) {
+		// discogs <file.json>: a release as Discogs gives it, read the way Pantry reads it
+		BFile file(argv[2], B_READ_ONLY);
+		off_t size = 0;
+		file.GetSize(&size);
+		BString json;
+		char* buffer = json.LockBuffer(size + 1);
+		ssize_t got = file.Read(buffer, size);
+		buffer[got < 0 ? 0 : got] = '\0';
+		json.UnlockBuffer(got < 0 ? 0 : got);
+		MBRelease release;
+		status_t status = DiscogsParseRelease(json, release);
+		printf("%s '%s' by '%s' %s genre='%s' label='%s' tracks=%d discs=%d\n", strerror(status),
+			release.title.String(), release.artist.String(), release.date.String(),
+			release.genre.String(), release.label.String(), (int)release.tracks.size(),
+			(int)release.discCount);
+		for (const MBTrack& track : release.tracks)
+			printf("  %d-%d '%s' by '%s' %dms composer='%s'\n", (int)track.disc,
+				(int)track.position, track.title.String(), track.artist.String(),
+				(int)track.lengthMs, track.composer.String());
+		return 0;
+	}
+	if (command == "combine") {
+		Album album;
+		for (int i = 0; i < 2; i++) {
+			Track track;
+			track.path << "/x/" << i;
+			track.readable = true;
+			track.tags.values[F_TITLE] = i == 0 ? "Alpha" : "Beta";
+			track.tags.values[F_TRACK] << i + 1;
+			track.tags.values[F_ALBUM] = "Disc";
+			track.tags.lengthMs = 180000;
+			if (i == 1)
+				track.tags.values[F_COMPOSER] = "File Composer";
+			album.tracks.push_back(track);
+		}
+		MBRelease mb;
+		mb.title = "Disc";
+		mb.artist = "Band";
+		mb.date = "1999-05-01";
+		MBRelease discogs;
+		discogs.source = "Discogs";
+		discogs.title = "Disc (Remaster)";
+		discogs.artist = "Band";
+		discogs.genre = "Hip Hop";
+		for (int i = 0; i < 2; i++) {
+			MBTrack a;
+			a.position = i + 1;
+			a.title = i == 0 ? "Alpha" : "Beta";
+			a.lengthMs = 180000;
+			a.isrc = i == 0 ? "AA1" : "";
+			a.composer = "";
+			mb.tracks.push_back(a);
+			MBTrack b = a;
+			b.isrc = "";
+			b.composer = i == 0 ? "Disc Composer" : "Other";
+			discogs.tracks.push_back(b);
+		}
+		Combination combination;
+		GenreList genres = GenreList::Builtin();
+		StartCombination(combination, album, { mb, discogs }, genres);
+		int32 from0, from1;
+		BString composer0 = CombinedValue(combination, 0, F_COMPOSER, genres, &from0);
+		BString isrc0 = CombinedValue(combination, 0, F_ISRC, genres, NULL);
+		BString genre = CombinedValue(combination, 1, F_GENRE, genres, &from1);
+		std::vector<WriteJob> jobs;
+		CombinationJobs(combination, genres, jobs);
+		printf("composer=%s from=%d isrc=%s genre=%s from=%d album=%d jobs=%d keep=%s\n",
+			composer0.String(), (int)from0, isrc0.String(), genre.String(), (int)from1,
+			(int)combination.choice[F_ALBUM], (int)jobs.size(),
+			jobs.size() > 1 ? jobs[1].tags[F_COMPOSER].String() : "-");
 		return 0;
 	}
 	if (command == "gaps") {

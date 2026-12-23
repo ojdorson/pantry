@@ -23,6 +23,8 @@ struct MBTrack {
 };
 
 struct MBRelease {
+	BString	source = "MusicBrainz";	// which database this came from
+	BString	label;
 	BString	id;
 	BString	title;
 	BString	artist;

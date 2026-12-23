@@ -195,6 +195,10 @@ rm -f $HOME/Development/pantry-test/mix.orig
 
 echo "== gap filling"
 check "gaps filled by the rules" '[ "$($T gaps)" = "jobs=2 composer=1 isrc=2 genre=2 skipped=1 keep=1 first=US0000000 misc=Hip-Hop" ]'
+echo "== combining lookups"
+check "lookups combined by the rules" '[ "$($T combine)" = "composer=Disc Composer from=1 isrc=AA1 genre=Hip-Hop from=1 album=0 jobs=2 keep=" ]'
+check "discogs release read" '$T discogs tests/discogs-sample.json | grep -q "1-1 .Never Gonna Give You Up. by .Rick Astley. 212000ms composer=.Mike Stock."'
+check "discogs label and genre" '$T discogs tests/discogs-sample.json | grep -q "label=.RCA. tracks=2"'
 echo "== performance"
 mkdir -p "$MNT/Big"
 for i in $(seq 1 40); do mkdir -p "$MNT/Big/Album $i"; done
