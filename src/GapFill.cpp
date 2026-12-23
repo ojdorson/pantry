@@ -8,9 +8,7 @@ IsPlaceholderGenre(const BString& genre)
 {
 	BString plain(genre);
 	plain.Trim();
-	return plain.IsEmpty() || plain.ICompare("misc") == 0 || plain.ICompare("other") == 0
-		|| plain.ICompare("unknown") == 0 || plain.ICompare("genre") == 0
-		|| plain.ICompare("none") == 0;
+	return plain.IsEmpty() || GenreList::IsPlaceholderWord(plain.String());
 }
 
 

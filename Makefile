@@ -5,7 +5,7 @@ APP_MIME_SIG = application/x-vnd.OJDorson-Pantry
 CORE = ../mediamise-core
 SRCS = $(CORE)/tags/Attributes.cpp $(CORE)/tags/Fields.cpp $(CORE)/tags/Payload.cpp \
 	$(CORE)/tags/Process.cpp $(CORE)/tags/TagIO.cpp $(CORE)/suite/Suite.cpp \
-	$(CORE)/genres/Genres.cpp $(CORE)/genres/DefaultGenres.cpp \
+	$(CORE)/ui/GenreEditor.cpp $(CORE)/genres/Genres.cpp $(CORE)/genres/DefaultGenres.cpp \
 	src/GenreView.cpp src/GenresWindow.cpp src/GapFill.cpp src/GapView.cpp src/Discogs.cpp src/Combine.cpp src/AdvancedWindow.cpp src/DuplicatesView.cpp src/Reverify.cpp src/VerifyView.cpp $(CORE)/verify/AccurateRip.cpp $(CORE)/verify/CTDB.cpp \
 	src/History.cpp src/Indexes.cpp src/ReplayGain.cpp src/Cover.cpp src/Lists.cpp src/FolderListWindow.cpp src/AlbumArtView.cpp src/ReplayGainView.cpp src/QueryFile.cpp src/Writer.cpp \
 	src/FieldPane.cpp src/Compare.cpp src/Layout.cpp src/Library.cpp src/MusicBrainz.cpp src/Matcher.cpp src/Organize.cpp src/Playlist.cpp src/Settings.cpp \
@@ -14,7 +14,7 @@ SRCS = $(CORE)/tags/Attributes.cpp $(CORE)/tags/Fields.cpp $(CORE)/tags/Payload.
 RDEFS = Pantry.rdef
 
 LIBS = be z tracker translation localestub columnlistview shared tag $(STDCPPLIBS)
-LOCAL_INCLUDE_PATHS = $(CORE)/tags $(CORE)/suite $(CORE)/genres $(CORE)/verify
+LOCAL_INCLUDE_PATHS = $(CORE)/tags $(CORE)/suite $(CORE)/genres $(CORE)/verify $(CORE)/ui
 SYSTEM_INCLUDE_PATHS = /boot/system/develop/headers/private/interface \
 	/boot/system/develop/headers/private/shared \
 	/boot/system/develop/headers/private/storage \
