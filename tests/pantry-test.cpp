@@ -242,6 +242,7 @@ main(int argc, char** argv)
 {
 	disable_debugger(1);
 	RegisterAttributes();
+	setvbuf(stdout, NULL, _IOLBF, 0);
 	BString command(argc > 1 ? argv[1] : "");
 	if (command == "read" && argc > 2)
 		return Read(argv[2]);
