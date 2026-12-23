@@ -21,6 +21,8 @@
 #include "AlbumArtView.h"
 #include "FolderListWindow.h"
 #include "FoldersView.h"
+#include "GenreView.h"
+#include "GenresWindow.h"
 #include "HistoryView.h"
 #include "IdentifyView.h"
 #include "Indexes.h"
@@ -77,6 +79,7 @@ MainWindow::MainWindow()
 	fArt = new AlbumArtView(fIdentify);
 	fGain = new ReplayGainView(BMessenger(fIdentify));
 	fFolders = new FoldersView();
+	fGenres = new GenreView(BMessenger(fIdentify));
 	fTodo = new TodoView();
 	fHistory = new HistoryView();
 	fTabs = new Tabs("tabs", B_WIDTH_FROM_LABEL);
@@ -86,12 +89,14 @@ MainWindow::MainWindow()
 	fTabs->TabAt(1)->SetLabel(B_TRANSLATE("Album art"));
 	fTabs->AddTab(fGain);
 	fTabs->TabAt(2)->SetLabel(B_TRANSLATE("ReplayGain"));
+	fTabs->AddTab(fGenres);
+	fTabs->TabAt(3)->SetLabel(B_TRANSLATE("Genres"));
 	fTabs->AddTab(fTodo);
-	fTabs->TabAt(3)->SetLabel(B_TRANSLATE("To do"));
+	fTabs->TabAt(4)->SetLabel(B_TRANSLATE("To do"));
 	fTabs->AddTab(fFolders);
-	fTabs->TabAt(4)->SetLabel(B_TRANSLATE("Folders"));
+	fTabs->TabAt(5)->SetLabel(B_TRANSLATE("Folders"));
 	fTabs->AddTab(fHistory);
-	fTabs->TabAt(5)->SetLabel(B_TRANSLATE("History"));
+	fTabs->TabAt(6)->SetLabel(B_TRANSLATE("History"));
 
 	BLayoutBuilder::Group<>(this, B_VERTICAL, 0)
 		.Add(bar)
@@ -156,6 +161,8 @@ MainWindow::_BuildMenus(BMenu* bar)
 	}
 	options->AddItem(fId3Menu);
 	options->AddSeparatorItem();
+	options->AddItem(new BMenuItem(B_TRANSLATE("Genres" B_UTF8_ELLIPSIS),
+		new BMessage(kMsgShowGenres)));
 	options->AddItem(new BMenuItem(B_TRANSLATE("Show welcome guide"),
 		new BMessage(kMsgShowWelcome)));
 	bar->AddItem(options);
@@ -220,12 +227,15 @@ MainWindow::_ShowTab()
 			fGain->Show(fIdentify->CurrentAlbum(), fIdentify->Albums());
 			break;
 		case 3:
-			fTodo->Show(fIdentify->Albums());
+			fGenres->Show(fIdentify->Albums());
 			break;
 		case 4:
-			fFolders->Preview(fIdentify->Albums());
+			fTodo->Show(fIdentify->Albums());
 			break;
 		case 5:
+			fFolders->Preview(fIdentify->Albums());
+			break;
+		case 6:
 			fHistory->Refresh();
 			break;
 	}
@@ -337,6 +347,26 @@ MainWindow::MessageReceived(BMessage* message)
 		case kMsgId3Version:
 			gSettings.id3Version = message->GetInt32("version", 3);
 			SaveSettings(gSettings);
+			break;
+
+		case kMsgShowGenres:
+		{
+			BMessenger existing = fGenresWindow;
+			if (existing.IsValid() && existing.LockTarget()) {
+				BWindow* open = dynamic_cast<BWindow*>(existing.Target(NULL));
+				if (open != NULL)
+					open->Activate();
+				open->Unlock();
+				break;
+			}
+			GenresWindow* window = new GenresWindow(BMessenger(this));
+			fGenresWindow = BMessenger(window);
+			window->Show();
+			break;
+		}
+
+		case kMsgGenresChanged:
+			_ShowTab();
 			break;
 
 		case kMsgShowWelcome:

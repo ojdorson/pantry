@@ -2,6 +2,7 @@
 #define MAIN_WINDOW_H
 
 
+#include <Messenger.h>
 #include <Window.h>
 
 #include <atomic>
@@ -17,6 +18,8 @@ class ReplayGainView;
 class FoldersView;
 class HistoryView;
 class TodoView;
+class GenreView;
+class GenresWindow;
 class IdentifyView;
 
 
@@ -41,6 +44,8 @@ private:
 			FoldersView*		fFolders;
 			HistoryView*		fHistory;
 			TodoView*			fTodo;
+			GenreView*			fGenres;
+			BMessenger			fGenresWindow;
 			BFilePanel*			fPanel = NULL;
 			FolderListWindow*	fFolderWindow = NULL;
 			BMenuItem*			fTwinsItem;

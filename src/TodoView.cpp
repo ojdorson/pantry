@@ -6,7 +6,9 @@
 #include <LayoutBuilder.h>
 #include <StringView.h>
 
+#include "Genres.h"
 #include "Messages.h"
+#include "Suite.h"
 
 
 #undef B_TRANSLATION_CONTEXT
@@ -73,6 +75,15 @@ TodoView::Show(const std::vector<AlbumPointer>& albums)
 			int32 count = 0;
 			for (const Track& track : album.tracks)
 				count += track.readable && track.tags.values[F_GENRE].IsEmpty();
+			return count; } },
+		{ B_TRANSLATE_MARK("Genre not in the list"), [](const Album& album) {
+			static GenreList list = GenreList::Make(UserGenres());
+			int32 count = 0;
+			for (const Track& track : album.tracks) {
+				if (track.readable && !track.tags.values[F_GENRE].IsEmpty()
+						&& !list.Clean(track.tags.values[F_GENRE].String()).unknown.empty())
+					count++;
+			}
 			return count; } },
 		{ B_TRANSLATE_MARK("No cover art"), [](const Album& album) {
 			int32 count = 0;
