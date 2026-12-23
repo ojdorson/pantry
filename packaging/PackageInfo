@@ -1,0 +1,23 @@
+name			pantry
+version			0.1.0~alpha1-1
+architecture	x86_64
+summary			"Music library manager"
+description		"Pantry identifies, tags and organises a music library. It reads the tags in your files and the attributes Haiku keeps on them, finds albums on MusicBrainz and shows what it would change next to what is there now. Nothing is written until you press a button, every change is logged and can be undone, and a file is never left half written."
+packager		"OJ Dorson <development@thedorsons.com>"
+vendor			"OJ Dorson"
+copyrights {
+	"2026 OJ Dorson"
+}
+licenses {
+	"MIT"
+}
+provides {
+	pantry = 0.1.0~alpha1
+	app:Pantry = 0.1.0~alpha1
+}
+requires {
+	haiku >= r1~beta6
+	curl
+	ffmpeg8_tools
+	lib:libtag >= 2
+}
