@@ -4,7 +4,7 @@
 # Reads only; asks MusicBrainz about one second per request.
 # usage: compare-cdmasher.sh <music folder> ...
 export LC_ALL=en_US.UTF-8
-T=${T:-$HOME/src/pantry/tests/objects.x86_64-cc15-release/pantry-test}
+T=${T:-$HOME/Development/src/pantry/tests/objects.x86_64-cc15-release/pantry-test}
 status=0
 for folder in "$@"; do
 	echo "== $folder"

@@ -2,9 +2,10 @@
 # Runs on Haiku. Builds a throwaway BFS volume, makes files in every format, and checks the
 # core against ffmpeg as an independent judge of the audio.
 export LC_ALL=en_US.UTF-8
-T=${T:-$HOME/src/pantry/tests/objects.x86_64-cc15-release/pantry-test}
-export PANTRY_SETTINGS=$HOME/pantry-test-settings
-IMG=/boot/home/pantry-test.img
+mkdir -p $HOME/Development/pantry-test
+T=${T:-$HOME/Development/src/pantry/tests/objects.x86_64-cc15-release/pantry-test}
+export PANTRY_SETTINGS=$HOME/Development/pantry-test/settings
+IMG=$HOME/Development/pantry-test/pantry-test.img
 VOL=pantrytest
 MNT=/$VOL
 pass=0; fail=0
@@ -74,14 +75,14 @@ check "track int32" 'catattr Audio:Track "$A/01 one.mp3" | grep -q "int32\|3"'
 
 echo "== hidden track 0"
 for f in "$A"/*; do
-	cp "$f" /boot/home/zero.${f##*.}
-	$T write /boot/home/zero.${f##*.} both Track=0 >/dev/null
-	check "track 0 kept $f" '$T read /boot/home/zero.${f##*.} | grep -A30 "^tags:" | grep -q "Track=0"'
-	rm -f /boot/home/zero.${f##*.}
+	cp "$f" $HOME/Development/pantry-test/zero.${f##*.}
+	$T write $HOME/Development/pantry-test/zero.${f##*.} both Track=0 >/dev/null
+	check "track 0 kept $f" '$T read $HOME/Development/pantry-test/zero.${f##*.} | grep -A30 "^tags:" | grep -q "Track=0"'
+	rm -f $HOME/Development/pantry-test/zero.${f##*.}
 done
 
 echo "== replaygain"
-R=/boot/home/rgtest
+R=$HOME/Development/pantry-test/rgtest
 rm -rf $R; mkdir -p $R
 for f in "$A"/*; do cp "$f" "$R/"; done
 before=$(for f in $R/*; do md5a "$f"; done)
@@ -94,7 +95,7 @@ check "replaygain audio unchanged" '[ "$before" = "$(for f in $R/*; do md5a "$f"
 rm -rf $R
 
 echo "== cover art"
-R=/boot/home/covertest
+R=$HOME/Development/pantry-test/covertest
 rm -rf $R; mkdir -p $R
 ffmpeg -nostdin -v error -y -f lavfi -i color=c=red:s=200x200 -frames:v 1 $R/c.jpg
 for f in "$A"/*; do
@@ -134,7 +135,7 @@ done
 echo "== fault injection"
 for n in 1 2 3 4 5 6; do
 	f="$A/01 one.mp3"
-	cp "$f" /boot/home/orig.bin
+	cp "$f" $HOME/Development/pantry-test/orig.bin
 	h0=$(md5a "$f")
 	PANTRY_FAULT=$n $T write "$f" both Title="Fault $n" >/dev/null 2>&1
 	code=$?
@@ -150,7 +151,7 @@ for n in 1 2 3 4 5 6; do
 	# the file must still take a new write
 	r=$($T write "$f" both Title="After $n")
 	check "fault $n then write ok: $r" 'echo "$r" | grep -qi "write: No error\|write: Success"'
-	rm -f /boot/home/orig.bin
+	rm -f $HOME/Development/pantry-test/orig.bin
 done
 
 echo "== scan"
@@ -176,7 +177,7 @@ mk "$MNT/Songs/Old/a.mp3" 330 1 -c:a libmp3lame
 mk "$MNT/Songs/Old/b.mp3" 340 2 -c:a libmp3lame
 printf '#EXTM3U\r\n#EXTINF:3,A\r\n../Songs/Old/a.mp3\r\n%s\r\n/other/x.mp3\r\n' "$MNT/Songs/Old/b.mp3" > "$MNT/Lists/mix.m3u"
 printf '../../Songs/Old/a.mp3\n' > "$MNT/Lists/Sub/rel.m3u8"
-cp "$MNT/Lists/mix.m3u" /boot/home/mix.orig
+cp "$MNT/Lists/mix.m3u" $HOME/Development/pantry-test/mix.orig
 mkdir -p "$MNT/Songs/New"
 mv "$MNT/Songs/Old/a.mp3" "$MNT/Songs/New/a.mp3"
 r=$($T playlist "$MNT/Lists/mix.m3u" "$MNT/Songs/Old/a.mp3" "$MNT/Songs/New/a.mp3")
@@ -190,14 +191,14 @@ r=$($T playlist "$MNT/Lists/mix.m3u" "$MNT/Songs/Old/zzz.mp3" "$MNT/Songs/New/zz
 check "unrelated move leaves playlist alone: $r" 'echo "$r" | grep -q "affected=0"'
 $T undo "$MNT/Lists/Sub/rel.m3u8" >/dev/null
 check "undo restores playlist" 'grep -q "^../../Songs/Old/a.mp3" "$MNT/Lists/Sub/rel.m3u8"'
-rm -f /boot/home/mix.orig
+rm -f $HOME/Development/pantry-test/mix.orig
 
 echo "== performance"
 mkdir -p "$MNT/Big"
 for i in $(seq 1 40); do mkdir -p "$MNT/Big/Album $i"; done
-cp "$A/04 four.m4a" /boot/home/seed.m4a
-for i in $(seq 1 40); do for j in $(seq 1 25); do cp /boot/home/seed.m4a "$MNT/Big/Album $i/$(printf %02d $j) t.m4a"; done; done
-rm -f /boot/home/seed.m4a
+cp "$A/04 four.m4a" $HOME/Development/pantry-test/seed.m4a
+for i in $(seq 1 40); do for j in $(seq 1 25); do cp $HOME/Development/pantry-test/seed.m4a "$MNT/Big/Album $i/$(printf %02d $j) t.m4a"; done; done
+rm -f $HOME/Development/pantry-test/seed.m4a
 for th in 1 4; do $T scan "$MNT/Big" $th | tail -1; done
 
 echo

@@ -1,9 +1,9 @@
 #!/bin/bash
 # Builds a throwaway volume with a messy library for trying the window by hand.
 export LC_ALL=en_US.UTF-8
-T=$HOME/src/pantry/tests/objects.x86_64-cc15-release/pantry-test
+T=$HOME/Development/src/pantry/tests/objects.x86_64-cc15-release/pantry-test
 SRC="/1TB SSD/Music (FLAC)/The Doors"
-IMG=$HOME/pantry-gui.img
+IMG=$HOME/Development/pantry-test/pantry-gui.img
 [ -d /pantrygui ] && { unmount /pantrygui 2>/dev/null; rm -rf /pantrygui/*; rmdir /pantrygui; }
 rm -f $IMG; dd if=/dev/zero of=$IMG bs=1M count=700 2>/dev/null
 DEV=$(diskimage register $IMG | grep -o '/dev/[^" ]*' | head -1)

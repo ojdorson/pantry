@@ -2,14 +2,17 @@ NAME = pantry-test
 TYPE = APP
 APP_MIME_SIG = application/x-vnd.OJDorson-PantryTest
 
-CORE = Attributes Fields History Indexes Payload Process ReplayGain Cover QueryFile TagIO Writer Library \
+APP = History Indexes ReplayGain Cover QueryFile Writer Library \
 	MusicBrainz Matcher Organize Playlist Layout Settings
-SRCS = $(addprefix ../src/, $(addsuffix .cpp, $(CORE))) pantry-test.cpp
+CORE = ../../mediamise-core
+SRCS = $(addprefix ../src/, $(addsuffix .cpp, $(APP))) \
+	$(CORE)/tags/Attributes.cpp $(CORE)/tags/Fields.cpp $(CORE)/tags/Payload.cpp \
+	$(CORE)/tags/Process.cpp $(CORE)/tags/TagIO.cpp $(CORE)/suite/Suite.cpp pantry-test.cpp
 LIBS = be tracker shared tag $(STDCPPLIBS)
 SYSTEM_INCLUDE_PATHS = /boot/system/develop/headers/private/shared \
 	/boot/system/develop/headers/private/storage \
 	/boot/system/develop/headers
-LOCAL_INCLUDE_PATHS = ../src
+LOCAL_INCLUDE_PATHS = ../src $(CORE)/tags $(CORE)/suite
 COMPILER_FLAGS = -DPANTRY_FAULTS
 WARNINGS = ALL
 DEVEL_DIRECTORY := \
