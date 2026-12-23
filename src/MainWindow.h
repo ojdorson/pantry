@@ -20,6 +20,7 @@ class HistoryView;
 class TodoView;
 class GenreView;
 class GapView;
+class DuplicatesView;
 class VerifyView;
 class GenresWindow;
 class IdentifyView;
@@ -48,6 +49,7 @@ private:
 			TodoView*			fTodo;
 			GenreView*			fGenres;
 			GapView*			fGaps;
+			DuplicatesView*		fDupes;
 			VerifyView*			fVerify;
 			BMessenger			fGenresWindow;
 			BFilePanel*			fPanel = NULL;

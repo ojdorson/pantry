@@ -21,6 +21,7 @@
 #include "AlbumArtView.h"
 #include "FolderListWindow.h"
 #include "FoldersView.h"
+#include "DuplicatesView.h"
 #include "GapView.h"
 #include "VerifyView.h"
 #include "GenreView.h"
@@ -84,6 +85,7 @@ MainWindow::MainWindow()
 	fGenres = new GenreView(BMessenger(fIdentify));
 	fGaps = new GapView(BMessenger(fIdentify));
 	fVerify = new VerifyView();
+	fDupes = new DuplicatesView(BMessenger(fIdentify));
 	fTodo = new TodoView();
 	fHistory = new HistoryView();
 	fTabs = new Tabs("tabs", B_WIDTH_FROM_LABEL);
@@ -99,12 +101,14 @@ MainWindow::MainWindow()
 	fTabs->TabAt(4)->SetLabel(B_TRANSLATE("Fill gaps"));
 	fTabs->AddTab(fVerify);
 	fTabs->TabAt(5)->SetLabel(B_TRANSLATE("Verify rips"));
+	fTabs->AddTab(fDupes);
+	fTabs->TabAt(6)->SetLabel(B_TRANSLATE("Duplicates"));
 	fTabs->AddTab(fTodo);
-	fTabs->TabAt(6)->SetLabel(B_TRANSLATE("To do"));
+	fTabs->TabAt(7)->SetLabel(B_TRANSLATE("To do"));
 	fTabs->AddTab(fFolders);
-	fTabs->TabAt(7)->SetLabel(B_TRANSLATE("Folders"));
+	fTabs->TabAt(8)->SetLabel(B_TRANSLATE("Folders"));
 	fTabs->AddTab(fHistory);
-	fTabs->TabAt(8)->SetLabel(B_TRANSLATE("History"));
+	fTabs->TabAt(9)->SetLabel(B_TRANSLATE("History"));
 
 	BLayoutBuilder::Group<>(this, B_VERTICAL, 0)
 		.Add(bar)
@@ -244,12 +248,15 @@ MainWindow::_ShowTab()
 			fVerify->Show(fIdentify->Albums());
 			break;
 		case 6:
-			fTodo->Show(fIdentify->Albums());
+			fDupes->Show(fIdentify->Albums());
 			break;
 		case 7:
-			fFolders->Preview(fIdentify->Albums());
+			fTodo->Show(fIdentify->Albums());
 			break;
 		case 8:
+			fFolders->Preview(fIdentify->Albums());
+			break;
+		case 9:
 			fHistory->Refresh();
 			break;
 	}
@@ -299,9 +306,32 @@ MainWindow::MessageReceived(BMessage* message)
 			break;
 
 		case kMsgAddFolder + 1:
-		case B_REFS_RECEIVED:
 			_AddFolder(message);
 			break;
+
+		case B_REFS_RECEIVED:
+		{
+			// folders already in the library are sent by Dumbwaiter, for the duplicates tab
+			std::vector<BString> known;
+			entry_ref ref;
+			bool allKnown = message->HasRef("refs");
+			for (int32 i = 0; message->FindRef("refs", i, &ref) == B_OK; i++) {
+				BPath path(&ref);
+				BString folder(path.Path());
+				bool inside = false;
+				for (const BString& root : gSettings.folders)
+					inside = inside || folder.StartsWith(root);
+				allKnown = allKnown && inside;
+				known.push_back(folder);
+			}
+			if (allKnown) {
+				fDupes->Focus(known);
+				fTabs->Select(6);
+				Activate();
+			} else
+				_AddFolder(message);
+			break;
+		}
 
 		case kMsgRemoveFolder:
 		{

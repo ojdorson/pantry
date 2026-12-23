@@ -6,7 +6,7 @@ CORE = ../mediamise-core
 SRCS = $(CORE)/tags/Attributes.cpp $(CORE)/tags/Fields.cpp $(CORE)/tags/Payload.cpp \
 	$(CORE)/tags/Process.cpp $(CORE)/tags/TagIO.cpp $(CORE)/suite/Suite.cpp \
 	$(CORE)/genres/Genres.cpp $(CORE)/genres/DefaultGenres.cpp \
-	src/GenreView.cpp src/GenresWindow.cpp src/GapFill.cpp src/GapView.cpp src/Reverify.cpp src/VerifyView.cpp $(CORE)/verify/AccurateRip.cpp $(CORE)/verify/CTDB.cpp \
+	src/GenreView.cpp src/GenresWindow.cpp src/GapFill.cpp src/GapView.cpp src/DuplicatesView.cpp src/Reverify.cpp src/VerifyView.cpp $(CORE)/verify/AccurateRip.cpp $(CORE)/verify/CTDB.cpp \
 	src/History.cpp src/Indexes.cpp src/ReplayGain.cpp src/Cover.cpp src/Lists.cpp src/FolderListWindow.cpp src/AlbumArtView.cpp src/ReplayGainView.cpp src/QueryFile.cpp src/Writer.cpp \
 	src/FieldPane.cpp src/Compare.cpp src/Layout.cpp src/Library.cpp src/MusicBrainz.cpp src/Matcher.cpp src/Organize.cpp src/Playlist.cpp src/Settings.cpp \
 	src/App.cpp src/MainWindow.cpp src/IdentifyView.cpp src/FoldersView.cpp \
