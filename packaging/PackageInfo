@@ -12,8 +12,8 @@ licenses {
 	"MIT"
 }
 provides {
-	pantry = 0.1.0~alpha1
-	app:Pantry = 0.1.0~alpha1
+	pantry = 0.1.0~alpha2
+	app:Pantry = 0.1.0~alpha2
 }
 requires {
 	haiku >= r1~beta6
