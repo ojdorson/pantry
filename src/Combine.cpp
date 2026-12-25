@@ -1,4 +1,5 @@
 #include "Combine.h"
+#include "Suite.h"
 
 
 const Field kCombinable[] = { F_ALBUM, F_ALBUMARTIST, F_YEAR, F_GENRE, F_TITLE, F_ARTIST,
@@ -28,6 +29,8 @@ AlbumLevelValue(const MBRelease& release, Field field, const GenreList& genres)
 			return date.Length() >= 4 ? BString(date).Truncate(4) : BString();
 		}
 		case F_GENRE:
+			if (!UseGenreList())
+				return release.genre;
 			return release.genre.IsEmpty() ? BString()
 				: BString(genres.Clean(release.genre.String()).value.c_str());
 		default:

@@ -1,4 +1,5 @@
 #include "GapFill.h"
+#include "Suite.h"
 
 #include <stdlib.h>
 
@@ -84,7 +85,9 @@ FindGaps(const Album& album, const Proposal& proposal, const GenreList& genres,
 			set(F_MB_ALBUMARTIST, proposal.release.artistID, ignore);
 		if (IsPlaceholderGenre(have[F_GENRE]) && !proposal.release.genre.IsEmpty()) {
 			GenreResult cleaned = genres.Clean(proposal.release.genre.String());
-			if (cleaned.unknown.empty() && !cleaned.value.empty())
+			if (!UseGenreList())
+				set(F_GENRE, proposal.release.genre, counts.genre);
+			else if (cleaned.unknown.empty() && !cleaned.value.empty())
 				set(F_GENRE, cleaned.value.c_str(), counts.genre);
 		}
 		if (!any)
