@@ -45,6 +45,7 @@ VerifyView::VerifyView()
 	fList->AddColumn(new BStringColumn(B_TRANSLATE("Note"), em * 24, em * 8, em * 80,
 		B_TRUNCATE_END), 5);
 	fList->SetSortingEnabled(false);
+	fList->SetInvocationMessage(new BMessage(kMsgOpenDetail));
 
 	fCheck = new BButton("check", B_TRANSLATE("Check the albums"), new BMessage(kVerifyRun));
 	fRecord = new BButton("record", B_TRANSLATE("Record the results"),
@@ -98,6 +99,13 @@ VerifyView::Show(const std::vector<AlbumPointer>& albums)
 	if (fEntries.empty()) {
 		BString text;
 		text.SetToFormat(B_TRANSLATE("%d albums can be checked."), (int)candidates);
+		if (candidates == 0 && !albums.empty()) {
+			BString why;
+			CanVerify(*albums[0], why);
+			if (!why.IsEmpty())
+				text << " " << why;
+		} else if (candidates == 0)
+			text << " " << B_TRANSLATE("Choose albums above first.");
 		fStatus->SetText(text);
 	}
 }
@@ -134,6 +142,7 @@ VerifyView::_Run()
 	}
 	fEntries.clear();
 	fList->Clear();
+	fRowFolders.clear();
 	fCancel = false;
 	fProgress->SetMaxValue(todo.size());
 	fProgress->Reset();
@@ -148,6 +157,7 @@ VerifyView::_Run()
 				break;
 			std::shared_ptr<Entry> entry(new Entry());
 			entry->name = album->name;
+			entry->folder = album->folder;
 			entry->artist = album->artist;
 			entry->result = VerifyAlbum(*album, &fCancel);
 			BMessage one(kVerifyOne);
@@ -220,6 +230,18 @@ VerifyView::MessageReceived(BMessage* message)
 			row->SetField(new BStringField(ctdb), 4);
 			row->SetField(new BStringField(result.note), 5);
 			fList->AddRow(row);
+			fRowFolders[row] = entry->folder;
+			break;
+		}
+
+		case kMsgOpenDetail:
+		{
+			auto found = fRowFolders.find(fList->CurrentSelection());
+			if (found != fRowFolders.end()) {
+				BMessage open(kMsgOpenDetail);
+				open.AddString("folder", found->second);
+				Window()->PostMessage(&open);
+			}
 			break;
 		}
 

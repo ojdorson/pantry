@@ -19,6 +19,7 @@ class BColumnListView;
 class BRow;
 class BStatusBar;
 class BStringView;
+class BTextView;
 
 
 // Looks up the albums that lack a composer, ISRC, recording ID or genre, shows what the
@@ -53,6 +54,9 @@ private:
 			void			_ChooseMatch();
 			void			_UseMatch(int32 result, int32 candidate);
 			void			_SetBusy(bool busy);
+			BString			_PreviewOf(const Result& result) const;
+			void			_ShowPreview();
+			void			_SaveReport();
 
 			BMessenger		fIdentify;
 			std::vector<AlbumPointer>	fAlbums;
@@ -63,6 +67,8 @@ private:
 			BButton*		fLookUp;
 			BButton*		fChoose;
 			BButton*		fWrite;
+			BButton*		fReport;
+			BTextView*		fPreview;
 			BButton*		fStop;
 			BStringView*	fStatus;
 			BStatusBar*		fProgress;

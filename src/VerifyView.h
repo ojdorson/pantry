@@ -6,6 +6,7 @@
 
 #include <atomic>
 #include <memory>
+#include <map>
 #include <vector>
 
 #include "Library.h"
@@ -14,6 +15,7 @@
 
 class BButton;
 class BColumnListView;
+class BRow;
 class BStatusBar;
 class BStringView;
 
@@ -32,6 +34,7 @@ private:
 	struct Entry {
 		BString			name;
 		BString			artist;
+		BString			folder;
 		VerifyResult	result;
 	};
 
@@ -40,6 +43,7 @@ private:
 
 			std::vector<AlbumPointer>	fAlbums;
 			std::vector<std::shared_ptr<Entry>>	fEntries;
+			std::map<BRow*, BString>	fRowFolders;
 			bool			fBusy = false;
 			std::atomic<bool>	fCancel;
 			BColumnListView*	fList;

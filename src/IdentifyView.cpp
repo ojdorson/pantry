@@ -228,9 +228,9 @@ IdentifyView::IdentifyView()
 
 	fFoldersButton = new BButton("folderButton", B_TRANSLATE("Add/Remove" B_UTF8_ELLIPSIS),
 		new BMessage(kMsgManageFolders));
-	fToAttributes = new BButton("toAttributes", B_TRANSLATE("Update attributes from files"),
+	fToAttributes = new BButton("toAttributes", B_TRANSLATE("Copy tags to attributes"),
 		new BMessage(kMsgToAttributes));
-	fToFiles = new BButton("toFiles", B_TRANSLATE("Update files from attributes"),
+	fToFiles = new BButton("toFiles", B_TRANSLATE("Copy attributes to tags"),
 		new BMessage(kMsgToFiles));
 	fReleaseMenu = new BPopUpMenu(B_TRANSLATE("No releases yet"));
 	fReleaseField = new BMenuField("release", B_TRANSLATE("Release:"), fReleaseMenu);

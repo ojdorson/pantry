@@ -36,7 +36,7 @@ work on. A bold name means the album still has something for you to look at.
    for each field the table shows what is *in the file*, what is *in the attributes* and what the release *proposes*.
    The **Release** menu lists other candidate releases; pick another one if the first is wrong.
 4. **Apply match** writes the proposal. **Look up in browser** opens the release page.
-5. **Update attributes from files** copies tags into the BFS attributes; **Update files from attributes** goes the other
+5. **Copy tags to attributes** copies tags into the BFS attributes; **Copy attributes to tags** goes the other
    way. Pantry remembers what each side held last time, so it knows which one you changed, and asks when both changed.
 
 ### Album art

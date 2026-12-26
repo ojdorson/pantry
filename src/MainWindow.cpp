@@ -472,6 +472,18 @@ MainWindow::MessageReceived(BMessage* message)
 			SaveSettings(gSettings);
 			break;
 
+		case kMsgOpenDetail:
+		{
+			BString folder = message->GetString("folder", "");
+			for (const AlbumPointer& album : fIdentify->Albums()) {
+				if (album->folder == folder) {
+					(new AdvancedWindow(album, BMessenger(fIdentify)))->Show();
+					break;
+				}
+			}
+			break;
+		}
+
 		case kMsgAdvanced:
 		{
 			AlbumPointer album = fIdentify->CurrentAlbum();

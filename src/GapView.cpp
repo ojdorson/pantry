@@ -8,7 +8,13 @@
 #include <MenuItem.h>
 #include <PopUpMenu.h>
 #include <StatusBar.h>
+#include <ScrollView.h>
 #include <StringView.h>
+#include <TextView.h>
+#include <Directory.h>
+#include <File.h>
+#include <FindDirectory.h>
+#include <Path.h>
 
 #include <thread>
 
@@ -26,6 +32,8 @@ static const uint32 kGapWrite = 'gpWr';
 static const uint32 kGapChoose = 'gpCh';
 static const uint32 kGapPicked = 'gpPk';
 static const uint32 kGapStop = 'gpSt';
+static const uint32 kGapSelected = 'gpSl';
+static const uint32 kGapReport = 'gpRp';
 static const uint32 kGapResult = 'gpRs';
 static const uint32 kGapLookedUp = 'gpLd';
 static const uint32 kGapProgress = 'gpPr';
@@ -58,6 +66,18 @@ GapView::GapView(const BMessenger& identify)
 	fList->AddColumn(new BStringColumn(B_TRANSLATE("Note"), em * 24, em * 8, em * 80,
 		B_TRUNCATE_END), 6);
 	fList->SetSortingEnabled(false);
+	fList->SetInvocationMessage(new BMessage(kMsgOpenDetail));
+	fList->SetSelectionMessage(new BMessage(kGapSelected));
+	fPreview = new BTextView("preview");
+	fPreview->MakeEditable(false);
+	fPreview->SetWordWrap(false);
+	fPreview->SetInsets(6, 4, 6, 4);
+	BScrollView* previewScroll = new BScrollView("previewScroll", fPreview, 0, true, true,
+		B_FANCY_BORDER);
+	previewScroll->SetExplicitMinSize(BSize(B_SIZE_UNSET, be_plain_font->Size() * 7));
+	fReport = new BButton("report", B_TRANSLATE("Save a report" B_UTF8_ELLIPSIS),
+		new BMessage(kGapReport));
+	fReport->SetEnabled(false);
 
 	fLookUp = new BButton("lookup", B_TRANSLATE("Look up the gaps"), new BMessage(kGapLookUp));
 	fChoose = new BButton("choose", B_TRANSLATE("Use another match" B_UTF8_ELLIPSIS),
@@ -78,10 +98,12 @@ GapView::GapView(const BMessenger& identify)
 			"Composers, ISRCs, recording IDs and genres that tracks lack, from the album's "
 			"MusicBrainz release.")))
 		.Add(fList)
+		.Add(previewScroll)
 		.AddGroup(B_HORIZONTAL)
 			.Add(fLookUp)
 			.Add(fChoose)
 			.Add(fWrite)
+			.Add(fReport)
 			.Add(fStop)
 			.Add(fStatus)
 		.End()
@@ -102,6 +124,8 @@ GapView::AttachedToWindow()
 	fLookUp->SetTarget(this);
 	fChoose->SetTarget(this);
 	fWrite->SetTarget(this);
+	fReport->SetTarget(this);
+	fList->SetTarget(this);
 	fStop->SetTarget(this);
 }
 
@@ -351,6 +375,7 @@ GapView::_UseMatch(int32 resultIndex, int32 candidateIndex)
 		choices = choices || !other->candidates.empty();
 	}
 	fWrite->SetEnabled(jobs > 0);
+	fReport->SetEnabled(!fResults.empty());
 	fChoose->SetEnabled(choices);
 	BString text;
 	text.SetToFormat(B_TRANSLATE("%d tracks on %d albums can be filled in."), (int)jobs,
@@ -363,6 +388,19 @@ void
 GapView::MessageReceived(BMessage* message)
 {
 	switch (message->what) {
+		case kMsgOpenDetail:
+		{
+			BRow* selected = fList->CurrentSelection();
+			for (const auto& result : fResults) {
+				if (result->row == selected && result->album.get() != NULL) {
+					BMessage open(kMsgOpenDetail);
+					open.AddString("folder", result->album->folder);
+					Window()->PostMessage(&open);
+				}
+			}
+			break;
+		}
+
 		case kGapLookUp:
 			_LookUp();
 			break;
@@ -406,6 +444,14 @@ GapView::MessageReceived(BMessage* message)
 			break;
 		}
 
+		case kGapSelected:
+			_ShowPreview();
+			break;
+
+		case kGapReport:
+			_SaveReport();
+			break;
+
 		case kGapChoose:
 			_ChooseMatch();
 			break;
@@ -422,6 +468,7 @@ GapView::MessageReceived(BMessage* message)
 			for (const std::shared_ptr<Result>& result : fResults)
 				choices = choices || !result->candidates.empty();
 			fChoose->SetEnabled(choices);
+			fReport->SetEnabled(!fResults.empty());
 			for (const std::shared_ptr<Result>& result : fResults) {
 				jobs += result->jobs.size();
 				albums += !result->jobs.empty();
@@ -464,4 +511,84 @@ GapView::MessageReceived(BMessage* message)
 		default:
 			BView::MessageReceived(message);
 	}
+}
+
+
+BString
+GapView::_PreviewOf(const Result& result) const
+{
+	BString text;
+	if (result.jobs.empty()) {
+		text << (result.note.IsEmpty() ? BString(B_TRANSLATE("Nothing to fill in.")) : result.note)
+			<< "\n";
+		return text;
+	}
+	for (const WriteJob& job : result.jobs) {
+		BString title = job.path;
+		int32 slash = title.FindLast('/');
+		if (slash >= 0)
+			title.Remove(0, slash + 1);
+		if (result.album.get() != NULL) {
+			for (const Track& track : result.album->tracks) {
+				if (track.path == job.path) {
+					BString number;
+					number.SetToFormat("%s%s", track.tags.values[F_TRACK].String(),
+						track.tags.values[F_TRACK].IsEmpty() ? "" : "  ");
+					title = number;
+					title << track.tags.values[F_TITLE];
+				}
+			}
+		}
+		text << title << ":";
+		bool first = true;
+		for (int i = 0; i < F_COUNT; i++) {
+			if (job.tags[i].IsEmpty() || i == F_MATCH_SOURCE)
+				continue;
+			text << (first ? " " : "; ") << kFields[i].label << " = " << job.tags[i];
+			first = false;
+		}
+		text << "\n";
+	}
+	return text;
+}
+
+
+void
+GapView::_ShowPreview()
+{
+	BRow* selected = fList->CurrentSelection();
+	for (const std::shared_ptr<Result>& result : fResults) {
+		if (result->row == selected) {
+			fPreview->SetText(_PreviewOf(*result).String());
+			return;
+		}
+	}
+	fPreview->SetText("");
+}
+
+
+void
+GapView::_SaveReport()
+{
+	BPath path;
+	if (find_directory(B_DESKTOP_DIRECTORY, &path, true) != B_OK)
+		return;
+	path.Append("Pantry fill gaps report.txt");
+	BFile file(path.Path(), B_WRITE_ONLY | B_CREATE_FILE | B_ERASE_FILE);
+	if (file.InitCheck() != B_OK) {
+		fStatus->SetText(B_TRANSLATE("The report could not be saved."));
+		return;
+	}
+	BString text(B_TRANSLATE("Pantry: what Fill gaps would write. Nothing here has been written.\n"));
+	text << "\n";
+	for (const std::shared_ptr<Result>& result : fResults) {
+		text << result->name << " - " << result->artist;
+		if (!result->note.IsEmpty())
+			text << "  [" << result->note << "]";
+		text << "\n" << _PreviewOf(*result) << "\n";
+	}
+	file.Write(text.String(), text.Length());
+	BString status;
+	status.SetToFormat(B_TRANSLATE("Saved to %s"), path.Path());
+	fStatus->SetText(status);
 }
