@@ -34,6 +34,7 @@ struct MBRelease {
 	BString	country;
 	BString	status;
 	BString	groupID;
+	BString	masterID;		// Discogs: the master release this belongs to
 	BString	type;
 	BString	genre;			// the one most people gave the album, if any
 	int32	discCount = 1;

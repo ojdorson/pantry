@@ -138,8 +138,14 @@ BuildProposal(const Album& album, const MBRelease& release, Proposal& proposal)
 		values[F_RELEASEDATE] = release.date;
 		values[F_TRACK] << track.position;
 		values[F_DISC] << track.disc;
-		values[F_MB_RELEASE] = release.id;
-		values[F_MB_RELEASEGROUP] = release.groupID;
+		if (release.source == "Discogs") {
+			values[F_DISCOGS_RELEASE] = release.id;
+			values[F_DISCOGS_MASTER] = release.masterID;
+		} else {
+			values[F_MB_RELEASE] = release.id;
+			values[F_MB_RELEASEGROUP] = release.groupID;
+		}
+		values[F_MATCH_SOURCE] = release.source;
 		values[F_MB_RECORDING] = track.recordingID;
 		values[F_MB_TRACK] = track.trackID;
 		values[F_MB_ARTIST] = track.artistID;

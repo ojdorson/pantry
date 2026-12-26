@@ -82,6 +82,13 @@ AlbumRows(const Album& album, const Proposal* proposal, std::vector<FieldRow>& r
 	}
 	AddAlbumRow(rows, B_TRANSLATE("Tracks"), count, onRelease, have, F_TRACK);
 	AddAlbumRow(rows, B_TRANSLATE("Discs"), discs, onDiscs, have, F_DISC);
+	if (have && release->source == "Discogs") {
+		AddAlbumRow(rows, kFields[F_DISCOGS_RELEASE].label, Common(album, F_DISCOGS_RELEASE),
+			release->id, have, F_DISCOGS_RELEASE);
+		AddAlbumRow(rows, kFields[F_DISCOGS_MASTER].label, Common(album, F_DISCOGS_MASTER),
+			release->masterID, have, F_DISCOGS_MASTER);
+		return;
+	}
 	AddAlbumRow(rows, kFields[F_MB_RELEASE].label, Common(album, F_MB_RELEASE),
 		have ? release->id : BString(), have, F_MB_RELEASE);
 	AddAlbumRow(rows, kFields[F_MB_RELEASEGROUP].label, Common(album, F_MB_RELEASEGROUP),

@@ -153,6 +153,9 @@ DiscogsParseRelease(const BString& json, MBRelease& release)
 	double id = 0;
 	reply.FindDouble("id", &id);
 	release.id << (int64)id;
+	double master = 0;
+	if (reply.FindDouble("master_id", &master) == B_OK && master > 0)
+		release.masterID << (int64)master;
 	release.title = String(reply, "title");
 	release.artist = Names(reply, "artists");
 	release.country = String(reply, "country");

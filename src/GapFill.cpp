@@ -77,10 +77,19 @@ FindGaps(const Album& album, const Proposal& proposal, const GenreList& genres,
 			set(F_MB_TRACK, found.trackID, counts.ids);
 		if (have[F_MB_ARTIST].IsEmpty())
 			set(F_MB_ARTIST, found.artistID, ignore);
-		if (have[F_MB_RELEASE].IsEmpty())
-			set(F_MB_RELEASE, proposal.release.id, ignore);
-		if (have[F_MB_RELEASEGROUP].IsEmpty())
-			set(F_MB_RELEASEGROUP, proposal.release.groupID, ignore);
+		if (proposal.release.source == "Discogs") {
+			if (have[F_DISCOGS_RELEASE].IsEmpty())
+				set(F_DISCOGS_RELEASE, proposal.release.id, ignore);
+			if (have[F_DISCOGS_MASTER].IsEmpty())
+				set(F_DISCOGS_MASTER, proposal.release.masterID, ignore);
+		} else {
+			if (have[F_MB_RELEASE].IsEmpty())
+				set(F_MB_RELEASE, proposal.release.id, ignore);
+			if (have[F_MB_RELEASEGROUP].IsEmpty())
+				set(F_MB_RELEASEGROUP, proposal.release.groupID, ignore);
+		}
+		if (have[F_MATCH_SOURCE].IsEmpty())
+			set(F_MATCH_SOURCE, proposal.release.source, ignore);
 		if (have[F_MB_ALBUMARTIST].IsEmpty())
 			set(F_MB_ALBUMARTIST, proposal.release.artistID, ignore);
 		if (IsPlaceholderGenre(have[F_GENRE]) && !proposal.release.genre.IsEmpty()) {
