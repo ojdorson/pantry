@@ -5,6 +5,8 @@ export LC_ALL=en_US.UTF-8
 mkdir -p $HOME/Development/pantry-test
 T=${T:-$HOME/Development/src/pantry/tests/objects.x86_64-cc15-release/pantry-test}
 export PANTRY_SETTINGS=$HOME/Development/pantry-test/settings
+export MEDIAMISE_SETTINGS=$HOME/Development/pantry-test/suite
+mkdir -p "$MEDIAMISE_SETTINGS" && : > "$MEDIAMISE_SETTINGS/use-genre-list"
 IMG=$HOME/Development/pantry-test/pantry-test.img
 VOL=pantrytest
 MNT=/$VOL

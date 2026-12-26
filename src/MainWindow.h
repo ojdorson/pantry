@@ -12,6 +12,7 @@ class BFilePanel;
 class BMenu;
 class BMenuItem;
 class BTabView;
+class BSplitView;
 class AlbumArtView;
 class FolderListWindow;
 class ReplayGainView;
@@ -22,7 +23,8 @@ class GenreView;
 class GapView;
 class DuplicatesView;
 class VerifyView;
-class GenresWindow;
+class GenreEditor;
+class BMessageRunner;
 class IdentifyView;
 
 
@@ -41,6 +43,8 @@ private:
 			void				_SetUpIndexes();
 
 			BTabView*			fTabs;
+			BTabView*			fAlbumTabs;
+			BSplitView*			fAlbumsSplit;
 			IdentifyView*		fIdentify;
 			AlbumArtView*		fArt;
 			ReplayGainView*		fGain;
@@ -51,7 +55,8 @@ private:
 			GapView*			fGaps;
 			DuplicatesView*		fDupes;
 			VerifyView*			fVerify;
-			BMessenger			fGenresWindow;
+			BMessageRunner*		fScopeRunner = NULL;
+			bool				fMeasureAfter = false;
 			BFilePanel*			fPanel = NULL;
 			FolderListWindow*	fFolderWindow = NULL;
 			BMenuItem*			fTwinsItem;

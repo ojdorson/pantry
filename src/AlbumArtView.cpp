@@ -45,7 +45,6 @@
 
 
 const uint32 kCoversListed = 'cvLs';
-const uint32 kCoverArtist = 'cvAr';
 const uint32 kCoverAlbum = 'cvAl';
 const uint32 kCoverLoaded = 'cvLd';
 const uint32 kCoverPrevious = 'cvPv';
@@ -160,8 +159,6 @@ AlbumArtView::AlbumArtView(IdentifyView* identify)
 		fSourceMenu);
 	sourceField->MenuBar()->SetExplicitMinSize(BSize(em * 24, B_SIZE_UNSET));
 	sourceField->SetExplicitMaxSize(BSize(em * 40, B_SIZE_UNSET));
-	fArtistList = new BListView("artists");
-	fArtistList->SetSelectionMessage(new BMessage(kCoverArtist));
 	fAlbumList = new BListView("albums");
 	fAlbumList->SetSelectionMessage(new BMessage(kCoverAlbum));
 	auto scrolled = [&](const char* name, BListView* list) {
@@ -225,8 +222,7 @@ AlbumArtView::AlbumArtView(IdentifyView* identify)
 		.AddSplit(B_HORIZONTAL, B_USE_DEFAULT_SPACING)
 			.GetSplitView(&split)
 			.AddGroup(B_VERTICAL, B_USE_SMALL_SPACING, 1)
-				.Add(scrolled("artistsScroll", fArtistList))
-				.Add(scrolled("albumsScroll", fAlbumList), 2)
+				.Add(scrolled("albumsScroll", fAlbumList))
 			.End()
 			.AddGroup(B_VERTICAL, B_USE_DEFAULT_SPACING, 4)
 				.GetLayout(&right)
@@ -282,7 +278,6 @@ AlbumArtView::AttachedToWindow()
 	fChoose->SetTarget(this);
 	fSearch->SetTarget(this);
 	fSaveCover->SetTarget(this);
-	fArtistList->SetTarget(this);
 	fAlbumList->SetTarget(this);
 	for (BPopUpMenu* menu : { fLosslessMenu, fLossyMenu }) {
 		for (int32 i = 0; i < menu->CountItems(); i++)
@@ -306,75 +301,31 @@ ClearList(BListView* list)
 }
 
 
-static BString
-ArtistOf(const Album& album)
-{
-	return album.artist.IsEmpty() ? BString(B_TRANSLATE("Unknown artist")) : album.artist;
-}
-
-
 void
-AlbumArtView::Show(const AlbumPointer& current)
+AlbumArtView::Show(const std::vector<AlbumPointer>& picked)
 {
-	AlbumPointer keep = fAlbum.get() != NULL ? fAlbum : current;
-	if (fSource->Primaries().size() != fAlbums.size()
-		|| !std::equal(fAlbums.begin(), fAlbums.end(), fSource->Primaries().begin())) {
-		fAlbums = fSource->Primaries();
-		_Artists(keep);
-	} else if (keep.get() != fAlbum.get() && keep.get() != NULL)
-		_Artists(keep);
-	else
+	AlbumPointer keep = fAlbum;
+	bool same = picked.size() == fAlbums.size()
+		&& std::equal(fAlbums.begin(), fAlbums.end(), picked.begin());
+	if (same) {
 		_Load(fAlbum);
-}
-
-
-void
-AlbumArtView::_Artists(const AlbumPointer& current)
-{
-	fArtists.clear();
-	for (const AlbumPointer& album : fAlbums)
-		fArtists.push_back(ArtistOf(*album));
-	std::sort(fArtists.begin(), fArtists.end(), [](const BString& a, const BString& b) {
-		return strcasecmp(a.String(), b.String()) < 0;
-	});
-	fArtists.erase(std::unique(fArtists.begin(), fArtists.end(),
-		[](const BString& a, const BString& b) { return strcasecmp(a.String(), b.String()) == 0; }),
-		fArtists.end());
-
-	ClearList(fArtistList);
-	int32 select = fArtists.empty() ? -1 : 0;
-	for (size_t i = 0; i < fArtists.size(); i++) {
-		fArtistList->AddItem(new MarkItem(fArtists[i].String()));
-		if (current.get() != NULL
-			&& strcasecmp(fArtists[i].String(), ArtistOf(*current).String()) == 0)
-			select = i;
+		return;
 	}
-	if (select >= 0)
-		fArtistList->Select(select);
-	_Albums(current);
-}
-
-
-void
-AlbumArtView::_Albums(const AlbumPointer& current)
-{
-	int32 selected = fArtistList->CurrentSelection();
-	BString artist;
-	if (selected >= 0 && selected < (int32)fArtists.size())
-		artist = fArtists[selected];
-	fShown.clear();
-	for (const AlbumPointer& album : fAlbums) {
-		if (strcasecmp(ArtistOf(*album).String(), artist.String()) == 0)
-			fShown.push_back(album);
-	}
-	std::sort(fShown.begin(), fShown.end(), [&](const AlbumPointer& a, const AlbumPointer& b) {
+	fAlbums = picked;
+	fShown = picked;
+	std::sort(fShown.begin(), fShown.end(), [](const AlbumPointer& a, const AlbumPointer& b) {
+		if (strcasecmp(a->artist.String(), b->artist.String()) != 0)
+			return strcasecmp(a->artist.String(), b->artist.String()) < 0;
 		return strcasecmp(a->name.String(), b->name.String()) < 0;
 	});
 	ClearList(fAlbumList);
 	int32 select = fShown.empty() ? -1 : 0;
 	for (size_t i = 0; i < fShown.size(); i++) {
-		fAlbumList->AddItem(new MarkItem(fShown[i]->name.String()));
-		if (current.get() == fShown[i].get())
+		BString label(fShown[i]->name);
+		if (!fShown[i]->artist.IsEmpty())
+			label << " " B_UTF8_BULLET " " << fShown[i]->artist;
+		fAlbumList->AddItem(new MarkItem(label.String()));
+		if (keep.get() == fShown[i].get())
 			select = i;
 	}
 	fAlbumList->Select(select);
@@ -734,11 +685,6 @@ void
 AlbumArtView::MessageReceived(BMessage* message)
 {
 	switch (message->what) {
-		case kCoverArtist:
-			if (fArtistList->CurrentSelection() >= 0)
-				_Albums(AlbumPointer());
-			break;
-
 		case kCoverAlbum:
 		{
 			int32 index = fAlbumList->CurrentSelection();

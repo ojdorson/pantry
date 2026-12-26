@@ -16,12 +16,14 @@
 
 
 class BButton;
+class BCardLayout;
 class BColumnListView;
 class BRow;
 class BStatusBar;
 class BMenuField;
 class BListView;
 class BScrollView;
+class BSplitView;
 class BMessageRunner;
 class BQuery;
 class BPopUpMenu;
@@ -42,6 +44,14 @@ public:
 			const std::vector<AlbumPointer>& Albums() const { return fAlbums; }
 			bool				Busy() const { return fBusy; }
 			void				SelectAlbum(const BString& folder);
+			// the albums the top section selects, copies included
+			std::vector<AlbumPointer>	Scope() const;
+			// the albums themselves, one for each, without their copies
+			std::vector<AlbumPointer>	Picked() const;
+			// the top section: library folders, artists and albums
+			void				SelectAlbums(const std::vector<BString>& folders);
+			BView*				Selection() const { return fSelection; }
+			BSplitView*			SelectionSplit() const { return fSelectionSplit; }
 			void				LookUpMatches();
 			AlbumPointer		CurrentAlbum() const { return fCurrent; }
 			BString				CurrentRelease() const { return ReleaseFor(fCurrent); }
@@ -50,11 +60,15 @@ public:
 
 private:
 			void				_ShowDetail();
+			void				_ShowSummary();
+			void				_ScopeChanged();
+			void				_ApplyBatch();
+			bool				_NextBatch();
 			void				_ShowTrack();
 			void				_UpdateButtons();
 			void				_SetBusy(bool busy, const char* status);
 			void				_Replace(const BString& folder);
-			void				_StartWork(uint32 kind);
+			void				_StartWork(uint32 kind, AlbumPointer album);
 			void				_QueueMatch(const AlbumPointer& album, bool first = false);
 			void				_QueueMatches(bool all = false);
 			void				_ShowMatchProgress();
@@ -71,6 +85,17 @@ private:
 			BString				_MatchState(const Album& album);
 			bool				_Look(const AlbumPointer& album);
 
+			BSplitView*			fSelectionSplit = NULL;
+			BView*				fSelection;
+			BCardLayout*		fCards;
+			BColumnListView*	fSummary;
+			BStringView*		fSummaryNote;
+			std::map<BRow*, BString>	fSummaryRows;
+			std::deque<AlbumPointer>	fBatch;
+			std::set<BString>	fSelectedFolders;	// the albums picked, by folder
+			bigtime_t			fSummaryAt = 0;
+			int32				fConfident = 0;		// albums in the scope with a match to apply
+			bool				fAllAlbums = true;	// the "All Albums" row
 			CheckList*			fFolderList;
 			BScrollView*		fFolderScroll;
 			BListView*			fArtistList;
@@ -85,6 +110,8 @@ private:
 			BButton*			fFoldersButton;
 			BButton*			fToAttributes;
 			BButton*			fToFiles;
+			BButton*			fLookUp;
+			BButton*			fBrowse;
 			BButton*			fApply;
 
 			std::vector<AlbumPointer>	fAlbums;		// every folder found

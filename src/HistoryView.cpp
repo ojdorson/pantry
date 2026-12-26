@@ -31,7 +31,7 @@ HistoryView::HistoryView()
 		B_TRUNCATE_MIDDLE), 1);
 	fList->AddColumn(new BStringColumn(B_TRANSLATE("Change"), em * 18, em * 8, em * 60,
 		B_TRUNCATE_END), 2);
-	fList->AddColumn(new BStringColumn("", em * 7, em * 4, em * 20, B_TRUNCATE_END), 3);
+	fList->AddColumn(new BStringColumn(B_TRANSLATE("Status"), em * 7, em * 4, em * 20, B_TRUNCATE_END), 3);
 	fList->SetSortingEnabled(false);
 	fList->SetSelectionMessage(new BMessage('hsSl'));
 

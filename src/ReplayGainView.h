@@ -25,16 +25,21 @@ public:
 	virtual					~ReplayGainView();
 
 	virtual	void			AttachedToWindow();
+
+			// as pressing the button that measures every shown album without it
+			void			MeasureAll();
 	virtual	void			MessageReceived(BMessage* message);
 
 			// albums is every folder found, for the button that does them all
-			void			Show(const AlbumPointer& album, const std::vector<AlbumPointer>& albums);
+			void			Show(const std::vector<AlbumPointer>& picked,
+								const std::vector<AlbumPointer>& albums);
 
 private:
 			void			_Fill();
 			void			_Measure(const std::vector<AlbumPointer>& albums);
 
 			BMessenger		fIdentify;
+			size_t			fPicked = 0;
 			AlbumPointer	fAlbum;
 			std::vector<AlbumPointer>	fAlbums;
 			bool			fBusy = false;

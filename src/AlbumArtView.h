@@ -54,7 +54,7 @@ public:
 	virtual	void			AttachedToWindow();
 	virtual	void			MessageReceived(BMessage* message);
 
-			void			Show(const AlbumPointer& current);
+			void			Show(const std::vector<AlbumPointer>& picked);
 
 private:
 	struct Item {
@@ -65,8 +65,6 @@ private:
 	};
 
 			void			_Load(const AlbumPointer& album);
-			void			_Artists(const AlbumPointer& current);
-			void			_Albums(const AlbumPointer& current);
 			void			_AddFile(const BString& path, const char* label);
 			void			_Sizes();
 			void			_Select(int32 index);
@@ -79,9 +77,7 @@ private:
 			IdentifyView*	fSource;
 			BMessenger		fIdentify;
 			std::vector<AlbumPointer>	fAlbums;
-			std::vector<BString>	fArtists;
 			std::vector<AlbumPointer>	fShown;
-			BListView*		fArtistList;
 			BListView*		fAlbumList;
 			AlbumPointer	fAlbum;
 			BString			fRelease;

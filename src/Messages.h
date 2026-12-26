@@ -17,6 +17,8 @@ const uint32 kMsgAlbumSelected = 'alSl';
 const uint32 kMsgArtistSelected = 'arSl';
 const uint32 kMsgFolderToggled = 'fdTg';
 const uint32 kMsgMatchAgain = 'mtAg';
+const uint32 kMsgBrowse = 'brws';
+const uint32 kMsgUseRelease = 'usRl';		// "id" string
 const uint32 kMsgTrackSelected = 'trSl';
 const uint32 kMsgMatchFound = 'mtFd';		// "proposal" pointer to a Proposal, "status"
 const uint32 kMsgChooseRelease = 'chRl';	// "index" int32
@@ -32,6 +34,8 @@ const uint32 kMsgPlaylistsFound = 'plFd';	// "moves" and "playlists" pointers
 const uint32 kMsgPlaylistsDone = 'plDn';	// "updated", "failed" int32
 const uint32 kMsgTodoInvoked = 'tdIv';
 const uint32 kMsgShowAlbum = 'shAl';		// "folder"
+const uint32 kMsgShowAlbums = 'shAs';	// "folder" (several), "tab", "start"
+const uint32 kMsgTodoAct = 'tdAc';
 const uint32 kMsgShowInTracker = 'shTr';
 const uint32 kMsgReplayGain = 'rpGn';
 const uint32 kMsgAddCover = 'adCv';
@@ -47,6 +51,8 @@ const uint32 kMsgRemoveFolder = 'rmFd';
 const uint32 kMsgShowGenres = 'shGn';
 const uint32 kMsgAdvanced = 'adTg';
 const uint32 kMsgGenresChanged = 'gnCg';
+const uint32 kMsgScopeChanged = 'scCh';		// what the top section selects changed
+const uint32 kMsgScopeSettled = 'scSt';
 
 
 #endif

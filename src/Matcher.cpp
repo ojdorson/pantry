@@ -132,8 +132,7 @@ BuildProposal(const Album& album, const MBRelease& release, Proposal& proposal)
 			= release.originalDate.Length() >= 4 ? release.originalDate : release.date;
 		values[F_YEAR] = yearSource.Length() >= 4 ? BString(yearSource).Truncate(4) : BString();
 		// a genre somebody already chose is never replaced; the release's is only a start
-		if (tags.values[F_GENRE].IsEmpty())
-			values[F_GENRE] = release.genre;
+		values[F_GENRE] = tags.values[F_GENRE].IsEmpty() ? release.genre : tags.values[F_GENRE];
 		values[F_COMPOSER] = track.composer;
 		values[F_ISRC] = track.isrc;
 		values[F_RELEASEDATE] = release.date;
@@ -218,7 +217,9 @@ FindReleases(const Album& album, std::vector<Proposal>& proposals)
 			namedMissing = true;
 	}
 	std::vector<MBRelease> found;
-	status = SearchReleases(album.name, album.artist, (int32)album.tracks.size(), found);
+	// files that name their release need no search: one fetch says all there is to know
+	if (candidates.empty())
+		status = SearchReleases(album.name, album.artist, (int32)album.tracks.size(), found);
 	for (const MBRelease& release : found) {
 		bool known = false;
 		for (const MBRelease& other : candidates)

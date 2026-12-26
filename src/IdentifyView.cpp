@@ -2,6 +2,11 @@
 
 #include <Alert.h>
 #include <Button.h>
+#include <Clipboard.h>
+#include <TextControl.h>
+#include <Url.h>
+#include <Window.h>
+#include <CardLayout.h>
 #include <Catalog.h>
 #include <ColumnListView.h>
 #include <ColumnTypes.h>
@@ -25,6 +30,8 @@
 #include <StringView.h>
 
 #include <algorithm>
+#include <ctype.h>
+#include <stdio.h>
 #include <set>
 #include <thread>
 
@@ -33,6 +40,8 @@
 #include "FieldPane.h"
 #include "Lists.h"
 #include "Messages.h"
+#include "Matcher.h"
+#include "MusicBrainz.h"
 #include "QueryFile.h"
 #include "Writer.h"
 
@@ -92,6 +101,89 @@ Scrolled(const char* name, BView* view, float em)
 	return scroll;
 }
 
+// A release picked on the MusicBrainz site: its address is all Pantry needs.
+static BString
+ReleaseIdIn(const BString& text)
+{
+	int32 at = text.FindFirst("/release/");
+	if (at < 0)
+		return BString();
+	BString id;
+	text.CopyInto(id, at + 9, 36);
+	if (id.Length() != 36 || id[8] != '-' || id[13] != '-' || id[18] != '-' || id[23] != '-')
+		return BString();
+	return id;
+}
+
+
+class ReleaseWindow : public BWindow {
+public:
+	ReleaseWindow(const BMessenger& target)
+		:
+		BWindow(BRect(0, 0, 10, 10), B_TRANSLATE("Use a MusicBrainz release"), B_TITLED_WINDOW,
+			B_AUTO_UPDATE_SIZE_LIMITS | B_ASYNCHRONOUS_CONTROLS | B_NOT_ZOOMABLE),
+		fTarget(target)
+	{
+		fAddress = new BTextControl("address", B_TRANSLATE("Release address:"), "", NULL);
+		fAddress->SetExplicitMinSize(BSize(be_plain_font->StringWidth("0") * 60, B_SIZE_UNSET));
+		fUse = new BButton("use", B_TRANSLATE("Use release"), new BMessage('use_'));
+		fUse->MakeDefault(true);
+		BStringView* note = new BStringView("note", B_TRANSLATE("Find the album on MusicBrainz, "
+			"then copy the address of its release page."));
+		BLayoutBuilder::Group<>(this, B_VERTICAL, B_USE_DEFAULT_SPACING)
+			.SetInsets(B_USE_WINDOW_INSETS)
+			.Add(note)
+			.Add(fAddress)
+			.AddGroup(B_HORIZONTAL)
+				.AddGlue()
+				.Add(new BButton("cancel", B_TRANSLATE("Cancel"), new BMessage(B_QUIT_REQUESTED)))
+				.Add(fUse)
+			.End()
+		.End();
+		fUse->SetEnabled(false);
+		CenterOnScreen();
+	}
+
+	void WindowActivated(bool active)
+	{
+		BWindow::WindowActivated(active);
+		if (!active)
+			return;
+		if (be_clipboard->Lock()) {
+			const char* text;
+			ssize_t size;
+			BMessage* clip = be_clipboard->Data();
+			if (clip->FindData("text/plain", B_MIME_TYPE, (const void**)&text, &size) == B_OK
+				&& size < 512) {
+				BString copied(text, size);
+				if (!ReleaseIdIn(copied).IsEmpty())
+					fAddress->SetText(copied.String());
+			}
+			be_clipboard->Unlock();
+		}
+		fUse->SetEnabled(!ReleaseIdIn(fAddress->Text()).IsEmpty());
+	}
+
+	void MessageReceived(BMessage* message)
+	{
+		if (message->what == 'use_') {
+			BMessage use(kMsgUseRelease);
+			use.AddString("id", ReleaseIdIn(fAddress->Text()));
+			fTarget.SendMessage(&use);
+			PostMessage(B_QUIT_REQUESTED);
+		} else
+			BWindow::MessageReceived(message);
+		if (fUse != NULL)
+			fUse->SetEnabled(!ReleaseIdIn(fAddress->Text()).IsEmpty());
+	}
+
+private:
+	BMessenger	fTarget;
+	BTextControl* fAddress;
+	BButton*	fUse;
+};
+
+
 
 IdentifyView::IdentifyView()
 	:
@@ -103,7 +195,7 @@ IdentifyView::IdentifyView()
 	fFolderList = new CheckList("folders", new BMessage(kMsgFolderToggled));
 	fArtistList = new BListView("artists");
 	fArtistList->SetSelectionMessage(new BMessage(kMsgArtistSelected));
-	fAlbumList = new BListView("albums");
+	fAlbumList = new BListView("albums", B_MULTIPLE_SELECTION_LIST);
 	fAlbumList->SetSelectionMessage(new BMessage(kMsgAlbumSelected));
 	fAlbumList->SetInvocationMessage(new BMessage(kMsgShowInTracker));
 
@@ -142,6 +234,9 @@ IdentifyView::IdentifyView()
 		new BMessage(kMsgToFiles));
 	fReleaseMenu = new BPopUpMenu(B_TRANSLATE("No releases yet"));
 	fReleaseField = new BMenuField("release", B_TRANSLATE("Release:"), fReleaseMenu);
+	fLookUp = new BButton("lookUp", B_TRANSLATE("Look up details"), new BMessage(kMsgLookUp));
+	fBrowse = new BButton("browse", B_TRANSLATE("Look up in browser" B_UTF8_ELLIPSIS),
+		new BMessage(kMsgBrowse));
 	fApply = new BButton("apply", B_TRANSLATE("Apply match"), new BMessage(kMsgApplyMatch));
 	fApply->MakeDefault(true);
 
@@ -152,55 +247,86 @@ IdentifyView::IdentifyView()
 		return view;
 	};
 
-	BSplitView* topSplit;
-	BSplitView* bottomSplit;
-	BSplitView* rowSplit;
-	BLayoutBuilder::Group<>(this, B_VERTICAL, B_USE_SMALL_SPACING)
-		.SetInsets(B_USE_WINDOW_INSETS)
-		.AddSplit(B_VERTICAL, B_USE_SMALL_SPACING)
-			.GetSplitView(&topSplit)
-			.AddGroup(B_HORIZONTAL, B_USE_DEFAULT_SPACING, 4)
-				.AddGroup(B_VERTICAL, 0, 0)
-					.Add(caption(B_TRANSLATE("Library folders")))
-					.Add(fFolderScroll = Scrolled("foldersScroll", fFolderList, em))
-					.Add(fFoldersButton)
-				.End()
-				.AddSplit(B_HORIZONTAL, B_USE_DEFAULT_SPACING, 1)
-					.GetSplitView(&rowSplit)
-					.AddGroup(B_VERTICAL, 0, 3)
-						.Add(caption(B_TRANSLATE("Artists")))
-						.Add(Scrolled("artistsScroll", fArtistList, em))
-					.End()
-					.AddGroup(B_VERTICAL, 0, 3)
-						.Add(caption(B_TRANSLATE("Albums")))
-						.Add(Scrolled("albumsScroll", fAlbumList, em))
-					.End()
-					.AddGroup(B_VERTICAL, B_USE_SMALL_SPACING, 7)
-						.Add(fReleaseField)
-						.Add(fMatchLine)
-						.Add(fAlbumPane)
-					.End()
-				.End()
+	fSelection = new BView("selection", 0);
+	BLayoutBuilder::Group<>(fSelection, B_VERTICAL, 0)
+		.SetInsets(B_USE_WINDOW_INSETS, B_USE_SMALL_SPACING, B_USE_WINDOW_INSETS, 0)
+		.AddSplit(B_HORIZONTAL, B_USE_DEFAULT_SPACING)
+			.GetSplitView(&fSelectionSplit)
+			.AddGroup(B_VERTICAL, 0, 2)
+				.Add(caption(B_TRANSLATE("Library folders")))
+				.Add(fFolderScroll = Scrolled("foldersScroll", fFolderList, em))
+				.Add(fFoldersButton)
 			.End()
-			.AddSplit(B_HORIZONTAL, B_USE_DEFAULT_SPACING, 5)
-				.GetSplitView(&bottomSplit)
-				.Add(fTrackList)
-				.Add(fTrackPane, 5)
+			.AddGroup(B_VERTICAL, 0, 3)
+				.Add(caption(B_TRANSLATE("Artists")))
+				.Add(Scrolled("artistsScroll", fArtistList, em))
+			.End()
+			.AddGroup(B_VERTICAL, 0, 4)
+				.Add(caption(B_TRANSLATE("Albums")))
+				.Add(Scrolled("albumsScroll", fAlbumList, em))
 			.End()
 		.End()
+	.End();
+	fSelectionSplit->SetCollapsible(false);
+
+	fSummary = new BColumnListView("summary", B_NAVIGABLE, B_FANCY_BORDER);
+	fSummary->AddColumn(new BStringColumn(B_TRANSLATE("Album"), em * 18, em * 6, em * 60,
+		B_TRUNCATE_END), 0);
+	fSummary->AddColumn(new BStringColumn(B_TRANSLATE("Artist"), em * 14, em * 6, em * 60,
+		B_TRUNCATE_END), 1);
+	fSummary->AddColumn(new BStringColumn(B_TRANSLATE("State"), em * 18, em * 6, em * 40,
+		B_TRUNCATE_END), 2);
+	fSummary->AddColumn(new BStringColumn(B_TRANSLATE("Proposed match"), em * 24, em * 6, em * 80,
+		B_TRUNCATE_END), 3);
+	fSummary->AddColumn(new BStringColumn(B_TRANSLATE("Confidence"), em * 7, em * 4, em * 12,
+		B_TRUNCATE_END, B_ALIGN_RIGHT), 4);
+	fSummary->SetSortingEnabled(false);
+	fSummary->SetInvocationMessage(new BMessage(kMsgShowAlbum));
+	fSummaryNote = new BStringView("summaryNote", "");
+	fSummaryNote->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
+	BView* summaryView = new BView("summaryView", 0);
+	BLayoutBuilder::Group<>(summaryView, B_VERTICAL, B_USE_SMALL_SPACING)
+		.Add(fSummaryNote)
+		.Add(fSummary)
+	.End();
+
+	BSplitView* bottomSplit;
+	BView* editor = new BView("editor", 0);
+	BLayoutBuilder::Group<>(editor, B_VERTICAL, B_USE_SMALL_SPACING)
+		.AddGroup(B_VERTICAL, B_USE_SMALL_SPACING)
+			.Add(fReleaseField)
+			.Add(fMatchLine)
+			.Add(fAlbumPane)
+		.End()
+		.AddSplit(B_HORIZONTAL, B_USE_DEFAULT_SPACING, 5)
+			.GetSplitView(&bottomSplit)
+			.Add(fTrackList)
+			.Add(fTrackPane, 5)
+		.End()
+	.End();
+
+	BView* cards = new BView("cards", 0);
+	fCards = new BCardLayout();
+	cards->SetLayout(fCards);
+	fCards->AddView(editor);
+	fCards->AddView(summaryView);
+
+	BLayoutBuilder::Group<>(this, B_VERTICAL, B_USE_SMALL_SPACING)
+		.SetInsets(B_USE_WINDOW_INSETS)
+		.Add(cards)
 		.AddGroup(B_HORIZONTAL)
 			.Add(fStatus)
 			.Add(fProgress)
 			.Add(fMatchBar)
 			.AddGlue()
+			.Add(fBrowse)
+			.Add(fLookUp)
 			.Add(fToAttributes)
 			.Add(fToFiles)
 			.Add(fApply)
 		.End()
 	.End();
 	// a pane dragged to nothing would hide its columns
-	topSplit->SetCollapsible(false);
-	rowSplit->SetCollapsible(false);
 	bottomSplit->SetCollapsible(false);
 	_UpdateButtons();
 }
@@ -223,7 +349,10 @@ IdentifyView::AttachedToWindow()
 	fArtistList->SetTarget(this);
 	fAlbumList->SetTarget(this);
 	fTrackList->SetTarget(this);
+	fSummary->SetTarget(this);
 	fFoldersButton->SetTarget(Window());
+	fLookUp->SetTarget(this);
+	fBrowse->SetTarget(this);
 	fApply->SetTarget(this);
 	fToAttributes->SetTarget(this);
 	fToFiles->SetTarget(this);
@@ -234,6 +363,15 @@ IdentifyView::AttachedToWindow()
 void
 IdentifyView::_UpdateButtons()
 {
+	fLookUp->SetLabel(fMatching ? B_TRANSLATE("Stop looking up") : B_TRANSLATE("Look up details"));
+	fBrowse->SetEnabled(!fBusy && fCurrent.get() != NULL);
+	fLookUp->SetEnabled(!fBusy && (fMatching || !Picked().empty()));
+	if (fCurrent.get() == NULL) {
+		fApply->SetEnabled(fConfident > 0 && !fBusy);
+		fToAttributes->SetEnabled(false);
+		fToFiles->SetEnabled(false);
+		return;
+	}
 	bool have = fCurrent.get() != NULL && !fBusy;
 	bool proposal = have && fProposals.count(fCurrent->folder) > 0;
 	fApply->SetEnabled(proposal);
@@ -446,8 +584,6 @@ IdentifyView::_RebuildAlbums()
 	BString artist;
 	if (selected > 0 && selected - 1 < (int32)fArtists.size())
 		artist = fArtists[selected - 1];
-	BString keep = fCurrent.get() != NULL ? fCurrent->folder : BString();
-
 	fShown.clear();
 	for (const AlbumPointer& album : fPrimaries) {
 		if (_Visible(*album)
@@ -461,22 +597,25 @@ IdentifyView::_RebuildAlbums()
 	});
 
 	ClearList(fAlbumList);
-	int32 select = -1;
+	fAlbumList->AddItem(new MarkItem(B_TRANSLATE("All Albums")));
+	std::vector<int32> select;
 	for (size_t i = 0; i < fShown.size(); i++) {
 		BString label(fShown[i]->name);
 		if (artist.IsEmpty() && !fShown[i]->artist.IsEmpty())
 			label << " " B_UTF8_BULLET " " << fShown[i]->artist;
 		fAlbumList->AddItem(new MarkItem(label.String()));
-		if (fShown[i]->folder == keep)
-			select = i;
+		if (!fAllAlbums && fSelectedFolders.count(fShown[i]->folder) > 0)
+			select.push_back(i + 1);
 	}
 	_RefreshMarks();
-	if (select >= 0)
-		fAlbumList->Select(select);
-	else if (fCurrent.get() != NULL) {
-		fCurrent.reset();
-		_ShowDetail();
+	if (select.empty()) {
+		fAllAlbums = true;
+		fSelectedFolders.clear();
+		select.push_back(0);
 	}
+	// selecting sends a message that works out the scope
+	for (size_t i = 0; i < select.size(); i++)
+		fAlbumList->Select(select[i], i > 0);
 }
 
 
@@ -536,14 +675,16 @@ IdentifyView::_Look(const AlbumPointer& album)
 }
 
 
+
+
 void
 IdentifyView::_RefreshMarks()
 {
 	for (size_t i = 0; i < fShown.size(); i++) {
-		MarkItem* item = dynamic_cast<MarkItem*>(fAlbumList->ItemAt(i));
+		MarkItem* item = dynamic_cast<MarkItem*>(fAlbumList->ItemAt(i + 1));
 		if (item != NULL) {
 			item->SetMarked(_Look(fShown[i]));
-			fAlbumList->InvalidateItem(i);
+			fAlbumList->InvalidateItem(i + 1);
 		}
 	}
 	std::set<BString> marked;
@@ -566,6 +707,8 @@ IdentifyView::_RefreshMarks()
 		item->SetMarked(mark);
 		fArtistList->InvalidateItem(i);
 	}
+	if (fCurrent.get() == NULL && system_time() - fSummaryAt > 1000000)
+		_ShowSummary();
 }
 
 
@@ -579,9 +722,34 @@ IdentifyView::SelectAlbum(const BString& folder)
 		if (!found)
 			continue;
 		fCurrent = album;
+		fAllAlbums = false;
+		fSelectedFolders.clear();
+		fSelectedFolders.insert(album->folder);
 		_RebuildArtists(true);
 		return;
 	}
+}
+
+
+void
+IdentifyView::SelectAlbums(const std::vector<BString>& folders)
+{
+	fSelectedFolders.clear();
+	for (const AlbumPointer& album : fPrimaries) {
+		bool found = false;
+		for (const BString& folder : folders) {
+			found = found || album->folder == folder;
+			for (const AlbumPointer& copy : album->copies)
+				found = found || copy->folder == folder;
+		}
+		if (found)
+			fSelectedFolders.insert(album->folder);
+	}
+	fCurrent.reset();
+	fAllAlbums = fSelectedFolders.empty();
+	// no artist chosen, so every chosen album is listed
+	ClearList(fArtistList);
+	_RebuildArtists(false);
 }
 
 
@@ -605,18 +773,131 @@ IdentifyView::_ShowTrack()
 }
 
 
+std::vector<AlbumPointer>
+IdentifyView::Picked() const
+{
+	std::vector<AlbumPointer> picked;
+	if (fAllAlbums)
+		return fShown;
+	for (const AlbumPointer& album : fShown) {
+		if (fSelectedFolders.count(album->folder) > 0)
+			picked.push_back(album);
+	}
+	return picked;
+}
+
+
+std::vector<AlbumPointer>
+IdentifyView::Scope() const
+{
+	std::vector<AlbumPointer> scope;
+	for (const AlbumPointer& album : Picked()) {
+		scope.push_back(album);
+		for (const AlbumPointer& copy : album->copies)
+			scope.push_back(copy);
+	}
+	return scope;
+}
+
+
+void
+IdentifyView::_ScopeChanged()
+{
+	if (Window() != NULL)
+		Window()->PostMessage(kMsgScopeChanged);
+}
+
+
+// Several albums, or all: what each would become, and the confident matches to apply at once.
+void
+IdentifyView::_ShowSummary()
+{
+	fSummaryAt = system_time();
+	fSummary->Clear();
+	fSummaryRows.clear();
+	int32 confident = 0;
+	std::vector<AlbumPointer> albums = Picked();
+	for (const AlbumPointer& album : albums) {
+		BString state, match;
+		int32 confidence = 0;
+		auto proposal = fProposals.find(album->folder);
+		if (proposal != fProposals.end()) {
+			confidence = proposal->second.confidence;
+			match = proposal->second.release.title;
+			state = confidence >= 80 ? B_TRANSLATE("Identified") : B_TRANSLATE("Needs review");
+			if (confidence >= 80 && !_Settled(*album))
+				confident++;
+			else if (_Settled(*album))
+				state = B_TRANSLATE("In sync");
+		} else
+			state = _MatchState(*album);
+		BRow* row = new BRow();
+		row->SetField(new BStringField(album->name.String()), 0);
+		row->SetField(new BStringField(album->artist.String()), 1);
+		row->SetField(new BStringField(state.String()), 2);
+		row->SetField(new BStringField(match.String()), 3);
+		BString percent;
+		if (confidence > 0)
+			percent << confidence << "%";
+		row->SetField(new BStringField(percent), 4);
+		fSummary->AddRow(row);
+		fSummaryRows[row] = album->folder;
+	}
+	BString note;
+	note.SetToFormat(B_TRANSLATE("%d albums selected. Choose one in the list above to review it "
+		"track by track."), (int)albums.size());
+	fSummaryNote->SetText(note);
+	fApply->SetLabel(B_TRANSLATE("Apply confident matches"));
+	fConfident = confident;
+	_UpdateButtons();
+}
+
+
+void
+IdentifyView::_ApplyBatch()
+{
+	fBatch.clear();
+	for (const AlbumPointer& album : Picked()) {
+		auto proposal = fProposals.find(album->folder);
+		if (proposal != fProposals.end() && proposal->second.confidence >= 80
+				&& !_Settled(*album))
+			fBatch.push_back(album);
+	}
+	_NextBatch();
+}
+
+
+// Starts the next album of a batch that has something to write.
+bool
+IdentifyView::_NextBatch()
+{
+	while (!fBatch.empty()) {
+		AlbumPointer album = fBatch.front();
+		fBatch.pop_front();
+		_StartWork(kMsgApplyMatch, album);
+		if (fBusy)
+			return true;
+	}
+	return false;
+}
+
+
 void
 IdentifyView::_ShowDetail()
 {
 	fTrackList->Clear();
 	fTrackRows.clear();
+	fApply->SetLabel(B_TRANSLATE("Apply match"));
 	if (fCurrent.get() == NULL) {
 		fMatchLine->SetText("");
 		fAlbumPane->SetRows(std::vector<FieldRow>());
 		fTrackPane->SetRows(std::vector<FieldRow>());
+		fCards->SetVisibleItem(1);
 		_UpdateButtons();
+		_ShowSummary();
 		return;
 	}
+	fCards->SetVisibleItem((int32)0);
 	const Album& album = *fCurrent;
 
 	while (fReleaseMenu->CountItems() > 0)
@@ -739,9 +1020,8 @@ struct Job {
 
 
 void
-IdentifyView::_StartWork(uint32 kind)
+IdentifyView::_StartWork(uint32 kind, AlbumPointer album)
 {
-	AlbumPointer album = fCurrent;
 	if (album.get() == NULL)
 		return;
 
@@ -891,6 +1171,7 @@ IdentifyView::_QueueMatch(const AlbumPointer& album, bool first)
 		return;
 	BMessenger self(this);
 	std::thread([self, this]() {
+		int busy = 0;
 		for (;;) {
 			AlbumPointer album;
 			{
@@ -903,7 +1184,9 @@ IdentifyView::_QueueMatch(const AlbumPointer& album, bool first)
 				fMatchQueue.pop_front();
 			}
 			std::vector<Proposal>* proposals = new std::vector<Proposal>;
-			status_t status = FindReleases(*album, *proposals);
+			// MusicBrainz refusing again and again: stop asking instead of crawling on
+			status_t status = busy >= 3 ? B_BUSY : FindReleases(*album, *proposals);
+			busy = status == B_BUSY ? busy + 1 : 0;
 			BMessage found(kMsgMatchFound);
 			found.AddString("folder", album->folder);
 			found.AddInt32("status", status);
@@ -933,8 +1216,11 @@ IdentifyView::_MatchState(const Album& album)
 {
 	auto status = fMatchStatus.find(album.folder);
 	if (status != fMatchStatus.end()) {
-		return status->second == B_ENTRY_NOT_FOUND ? BString(B_TRANSLATE("No match found"))
-			: BString(B_TRANSLATE("Couldn't reach MusicBrainz"));
+		if (status->second == B_ENTRY_NOT_FOUND)
+			return BString(B_TRANSLATE("No match found"));
+		return BString(status->second == B_BUSY
+			? B_TRANSLATE("MusicBrainz is busy, try again later")
+			: B_TRANSLATE("Couldn't reach MusicBrainz"));
 	}
 	{
 		std::lock_guard<std::mutex> lock(fMatchLock);
@@ -981,16 +1267,45 @@ IdentifyView::ReleaseFor(const AlbumPointer& album) const
 void
 IdentifyView::LookUpMatches()
 {
-	_QueueMatches(true);
+	if (fMatching) {
+		std::lock_guard<std::mutex> lock(fMatchLock);
+		fMatchTotal -= fMatchQueue.size();
+		fMatchQueue.clear();
+		return;
+	}
+	std::vector<AlbumPointer> wanted;
+	for (const AlbumPointer& album : Picked()) {
+		if (fProposals.count(album->folder) == 0)
+			wanted.push_back(album);
+	}
+	if (wanted.empty())
+		return;
+	// MusicBrainz allows about one request a second: say what a big batch will cost
+	if (wanted.size() > 20) {
+		BString text;
+		text.SetToFormat(B_TRANSLATE("Look up %d albums? MusicBrainz answers about one request a "
+			"second, so this will take about %d minutes."), (int)wanted.size(),
+			(int)(wanted.size() * 2 / 60 + 1));
+		BAlert* alert = new BAlert("lookup", text.String(), B_TRANSLATE("Cancel"),
+			B_TRANSLATE("Look up"), NULL, B_WIDTH_AS_USUAL, B_WARNING_ALERT);
+		alert->SetShortcut(0, B_ESCAPE);
+		if (alert->Go() != 1)
+			return;
+	}
+	for (const AlbumPointer& album : wanted)
+		_QueueMatch(album);
 }
 
 
 void
 IdentifyView::_ShowMatchProgress()
 {
+	_UpdateButtons();
 	if (fMatchDone >= fMatchTotal) {
 		fMatchTotal = fMatchDone = 0;
 		fMatchBar->Hide();
+		if (fCurrent.get() == NULL)
+			_ShowSummary();
 		return;
 	}
 	BString text;
@@ -1050,8 +1365,6 @@ IdentifyView::MessageReceived(BMessage* message)
 				}
 				if (wasCurrent && primary)
 					fCurrent = album;
-				if (stale && primary)
-					_QueueMatch(album);
 				if (primary)
 					_RebuildArtists(wasCurrent);
 				else {
@@ -1074,7 +1387,6 @@ IdentifyView::MessageReceived(BMessage* message)
 					fPrimaries.push_back(album);
 					if (!fScanning) {
 						_RebuildArtists();
-						_QueueMatch(album);
 					} else if (fPrimaries.size() % 25 == 0)
 						_RebuildArtists();
 				}
@@ -1095,7 +1407,6 @@ IdentifyView::MessageReceived(BMessage* message)
 				(int)albums, message->GetInt64("ms", 0) / 1000.0);
 			_SetBusy(false, status);
 			_RebuildArtists();
-			_QueueMatches();
 			_WatchLibrary();
 			break;
 		}
@@ -1197,7 +1508,6 @@ IdentifyView::MessageReceived(BMessage* message)
 				gSettings.hidden.push_back(folder);
 			SaveSettings(gSettings);
 			_RebuildArtists();
-			_QueueMatches();
 			break;
 		}
 
@@ -1207,9 +1517,74 @@ IdentifyView::MessageReceived(BMessage* message)
 
 		case kMsgAlbumSelected:
 		{
-			int32 index = fAlbumList->CurrentSelection();
-			fCurrent = index >= 0 && index < (int32)fShown.size() ? fShown[index] : AlbumPointer();
+			fSelectedFolders.clear();
+			fAllAlbums = false;
+			for (int32 i = 0, index; (index = fAlbumList->CurrentSelection(i)) >= 0; i++) {
+				if (index == 0)
+					fAllAlbums = true;
+				else if (index - 1 < (int32)fShown.size())
+					fSelectedFolders.insert(fShown[index - 1]->folder);
+			}
+			if (fSelectedFolders.empty())
+				fAllAlbums = true;
+			if (fAllAlbums)
+				fSelectedFolders.clear();
+			fCurrent = fSelectedFolders.size() == 1 ? Picked().front() : AlbumPointer();
 			_ShowDetail();
+			_ScopeChanged();
+			break;
+		}
+
+		case kMsgBrowse:
+		{
+			if (fCurrent.get() == NULL)
+				break;
+			BString query(fCurrent->name);
+			query << " " << fCurrent->artist;
+			BString encoded;
+			for (const char* c = query.String(); *c != '\0'; c++) {
+				if (isalnum((unsigned char)*c))
+					encoded << *c;
+				else {
+					char hex[4];
+					snprintf(hex, sizeof(hex), "%%%02X", (unsigned char)*c);
+					encoded << hex;
+				}
+			}
+			BString address("https://musicbrainz.org/search?type=release&method=indexed&query=");
+			address << encoded;
+			BUrl(address.String(), false).OpenWithPreferredApplication();
+			(new ReleaseWindow(BMessenger(this)))->Show();
+			break;
+		}
+
+		case kMsgUseRelease:
+		{
+			BString id = message->GetString("id", "");
+			if (fCurrent.get() == NULL || id.IsEmpty())
+				break;
+			AlbumPointer album = fCurrent;
+			fMatchTotal++;
+			_ShowMatchProgress();
+			BMessenger self(this);
+			std::thread([self, album, id]() {
+				std::vector<Proposal>* proposals = new std::vector<Proposal>;
+				MBRelease release;
+				status_t status = FetchRelease(id, release);
+				if (status == B_OK) {
+					Proposal proposal;
+					BuildProposal(*album, release, proposal);
+					proposals->push_back(proposal);
+				}
+				BMessage found(kMsgMatchFound);
+				found.AddString("folder", album->folder);
+				found.AddInt32("status", status);
+				if (status == B_OK)
+					found.AddPointer("proposals", proposals);
+				else
+					delete proposals;
+				self.SendMessage(&found);
+			}).detach();
 			break;
 		}
 
@@ -1228,6 +1603,15 @@ IdentifyView::MessageReceived(BMessage* message)
 		case kMsgTrackSelected:
 			_ShowTrack();
 			break;
+
+		case kMsgShowAlbum:
+		{
+			BRow* row = fSummary->CurrentSelection();
+			auto found = row != NULL ? fSummaryRows.find(row) : fSummaryRows.end();
+			if (found != fSummaryRows.end())
+				SelectAlbum(found->second);
+			break;
+		}
 
 		case kMsgShowInTracker:
 		{
@@ -1280,8 +1664,12 @@ IdentifyView::MessageReceived(BMessage* message)
 		case kMsgApplyMatch:
 		case kMsgToAttributes:
 		case kMsgToFiles:
-			if (!fBusy)
-				_StartWork(message->what);
+			if (fBusy)
+				break;
+			if (fCurrent.get() == NULL && message->what == kMsgApplyMatch)
+				_ApplyBatch();
+			else
+				_StartWork(message->what, fCurrent);
 			break;
 
 		case kMsgWorkProgress:
@@ -1308,6 +1696,7 @@ IdentifyView::MessageReceived(BMessage* message)
 			BString copy;
 			for (int32 i = 0; message->FindString("copy", i, &copy) == B_OK; i++)
 				_Replace(copy);
+			_NextBatch();
 			break;
 		}
 

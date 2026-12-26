@@ -2,6 +2,7 @@
 #define SETTINGS_H
 
 
+#include <Rect.h>
 #include <String.h>
 
 #include <vector>
@@ -17,6 +18,8 @@ struct Settings {
 	bool					twins = true;		// write both the Audio: and Media: attributes
 	BString					compilations = "Compilations";
 	bool					welcomed = false;
+	BRect					frame;				// the main window; invalid until first closed
+	float					weights[5] = { 2, 3, 4, 1, 4 };	// the dividers: three lists, then selection and tabs
 };
 
 void LoadSettings(Settings& settings);

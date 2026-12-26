@@ -27,8 +27,10 @@ public:
 
 private:
 			BColumnListView*	fList;
+			BView*				fActions;
 			BStringView*		fSummary;
-			std::map<BRow*, BString>	fRows;	// the album's folder
+			std::map<int32, std::vector<BString>>	fKindFolders;	// by kind: the albums that need it
+			std::map<BRow*, std::pair<BString, int32>>	fRows;	// the album's folder, and the tool that fixes it
 };
 
 

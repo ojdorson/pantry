@@ -73,6 +73,9 @@ LoadSettings(Settings& settings)
 	settings.saveCover = message.GetBool("save cover", settings.saveCover);
 	settings.compilations = message.GetString("compilations", settings.compilations);
 	settings.welcomed = message.GetBool("welcomed", settings.welcomed);
+	message.FindRect("frame", &settings.frame);
+	for (int32 i = 0; i < 5; i++)
+		message.FindFloat("weight", i, &settings.weights[i]);
 }
 
 
@@ -94,6 +97,10 @@ SaveSettings(const Settings& settings)
 	message.AddBool("save cover", settings.saveCover);
 	message.AddString("compilations", settings.compilations);
 	message.AddBool("welcomed", settings.welcomed);
+	if (settings.frame.IsValid())
+		message.AddRect("frame", settings.frame);
+	for (int32 i = 0; i < 5; i++)
+		message.AddFloat("weight", settings.weights[i]);
 	BFile file(SettingsPath().String(), B_WRITE_ONLY | B_CREATE_FILE | B_ERASE_FILE);
 	if (file.InitCheck() == B_OK)
 		message.Flatten(&file);

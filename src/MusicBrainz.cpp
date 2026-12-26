@@ -3,7 +3,14 @@
 #include <Autolock.h>
 #include <Locker.h>
 #include <Message.h>
+#include <File.h>
+#include <FindDirectory.h>
+#include <Directory.h>
 #include <OS.h>
+#include <Path.h>
+
+#include <sys/stat.h>
+#include <time.h>
 
 #include <private/shared/Json.h>
 
@@ -215,9 +222,29 @@ FetchRelease(const BString& id, MBRelease& release)
 	url << id << "?fmt=json&inc=recordings+artist-credits+release-groups+isrcs+genres+artist-rels"
 		"+work-rels+recording-level-rels+work-level-rels";
 	BMessage reply;
+	BPath cached;
+	if (find_directory(B_USER_CACHE_DIRECTORY, &cached) == B_OK
+		&& cached.Append("Pantry/releases") == B_OK && create_directory(cached.Path(), 0755) == B_OK
+		&& cached.Append(id.String()) == B_OK) {
+		// a release rarely changes: a month-old copy answers without asking MusicBrainz
+		struct stat st;
+		BFile file(cached.Path(), B_READ_ONLY);
+		if (stat(cached.Path(), &st) == 0 && time(NULL) - st.st_mtime < 30 * 86400
+			&& file.InitCheck() == B_OK && reply.Unflatten(&file) == B_OK) {
+			ReadRelease(reply, release);
+			return B_OK;
+		}
+		reply.MakeEmpty();
+	}
 	status_t status = Fetch(url, reply);
-	if (status == B_OK)
+	if (status == B_OK) {
+		if (cached.InitCheck() == B_OK && cached.Leaf() != NULL && id == cached.Leaf()) {
+			BFile file(cached.Path(), B_WRITE_ONLY | B_CREATE_FILE | B_ERASE_FILE);
+			if (file.InitCheck() == B_OK)
+				reply.Flatten(&file);
+		}
 		ReadRelease(reply, release);
+	}
 	return status;
 }
 
@@ -267,7 +294,7 @@ SearchReleases(const BString& album, const BString& artist, int32 trackCount,
 	if (trackCount > 0)
 		query << " AND tracks:" << trackCount;
 
-	BString url("https://musicbrainz.org/ws/2/release?fmt=json&limit=5&query=");
+	BString url("https://musicbrainz.org/ws/2/release?fmt=json&limit=3&query=");
 	url << UrlEncoded(query);
 	BMessage reply;
 	status_t status = Fetch(url, reply);

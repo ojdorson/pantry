@@ -65,7 +65,7 @@ ReplayGainView::ReplayGainView(const BMessenger& identify)
 
 	fThis = new BButton("measureThis", B_TRANSLATE("Measure this album"),
 		new BMessage(kMeasureThis));
-	fAll = new BButton("measureAll", B_TRANSLATE("Measure every album without it"),
+	fAll = new BButton("measureAll", B_TRANSLATE("Measure the albums without it"),
 		new BMessage(kMeasureAll));
 	fStop = new BButton("stop", B_TRANSLATE("Stop"), new BMessage(kMeasureStop));
 	fStop->Hide();
@@ -102,6 +102,14 @@ ReplayGainView::~ReplayGainView()
 
 
 void
+ReplayGainView::MeasureAll()
+{
+	if (Window() != NULL)
+		Window()->PostMessage(kMeasureAll, this);
+}
+
+
+void
 ReplayGainView::AttachedToWindow()
 {
 	BView::AttachedToWindow();
@@ -112,9 +120,11 @@ ReplayGainView::AttachedToWindow()
 
 
 void
-ReplayGainView::Show(const AlbumPointer& album, const std::vector<AlbumPointer>& albums)
+ReplayGainView::Show(const std::vector<AlbumPointer>& picked,
+	const std::vector<AlbumPointer>& albums)
 {
-	fAlbum = album;
+	fAlbum = picked.size() == 1 ? picked[0] : AlbumPointer();
+	fPicked = picked.size();
 	fAlbums = albums;
 	_Fill();
 }
@@ -124,7 +134,12 @@ void
 ReplayGainView::_Fill()
 {
 	fList->Clear();
-	fTitle->SetText(fAlbum.get() != NULL ? fAlbum->name.String() : "");
+	BString title;
+	if (fAlbum.get() != NULL)
+		title = fAlbum->name;
+	else if (fPicked > 1)
+		title.SetToFormat(B_TRANSLATE("%d albums selected"), (int)fPicked);
+	fTitle->SetText(title.String());
 	bool have = fAlbum.get() != NULL;
 	fThis->SetEnabled(have && !fBusy);
 	fAll->SetEnabled(!fBusy);

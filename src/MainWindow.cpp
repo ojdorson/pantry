@@ -11,6 +11,7 @@
 #include <MenuBar.h>
 #include <MenuItem.h>
 #include <Path.h>
+#include <SplitView.h>
 #include <TabView.h>
 
 #include <sys/stat.h>
@@ -30,7 +31,8 @@
 #include "GapView.h"
 #include "VerifyView.h"
 #include "GenreView.h"
-#include "GenresWindow.h"
+#include "GenreEditor.h"
+#include <MessageRunner.h>
 #include "HistoryView.h"
 #include "IdentifyView.h"
 #include "Indexes.h"
@@ -93,27 +95,44 @@ MainWindow::MainWindow()
 	fDupes = new DuplicatesView(BMessenger(fIdentify));
 	fTodo = new TodoView();
 	fHistory = new HistoryView();
+	fAlbumTabs = new Tabs("albumTabs", B_WIDTH_FROM_LABEL);
+	fAlbumTabs->AddTab(fIdentify);
+	fAlbumTabs->TabAt(0)->SetLabel(B_TRANSLATE("Identify and tag"));
+	fAlbumTabs->AddTab(fArt);
+	fAlbumTabs->TabAt(1)->SetLabel(B_TRANSLATE("Album art"));
+	fAlbumTabs->AddTab(fGain);
+	fAlbumTabs->TabAt(2)->SetLabel(B_TRANSLATE("ReplayGain"));
+	fAlbumTabs->AddTab(fGaps);
+	fAlbumTabs->TabAt(3)->SetLabel(B_TRANSLATE("Fill gaps"));
+	fAlbumTabs->AddTab(fVerify);
+	fAlbumTabs->TabAt(4)->SetLabel(B_TRANSLATE("Verify rips"));
+	fAlbumTabs->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNLIMITED));
+
+	// what the tools below act on is chosen above; the other tabs cover the whole library
+	fAlbumsSplit = new BSplitView(B_VERTICAL, B_USE_SMALL_SPACING);
+	fAlbumsSplit->SetName(B_TRANSLATE("Albums"));
+	fAlbumsSplit->AddChild(fIdentify->Selection(), gSettings.weights[3]);
+	fAlbumsSplit->AddChild(fAlbumTabs, gSettings.weights[4]);
+	fAlbumsSplit->SetCollapsible(false);
+	fIdentify->SelectionSplit()->SetItemWeight(0, gSettings.weights[0], false);
+	fIdentify->SelectionSplit()->SetItemWeight(1, gSettings.weights[1], false);
+	fIdentify->SelectionSplit()->SetItemWeight(2, gSettings.weights[2], false);
+
 	fTabs = new Tabs("tabs", B_WIDTH_FROM_LABEL);
-	fTabs->AddTab(fIdentify);
-	fTabs->TabAt(0)->SetLabel(B_TRANSLATE("Identify and tag"));
-	fTabs->AddTab(fArt);
-	fTabs->TabAt(1)->SetLabel(B_TRANSLATE("Album art"));
-	fTabs->AddTab(fGain);
-	fTabs->TabAt(2)->SetLabel(B_TRANSLATE("ReplayGain"));
-	fTabs->AddTab(fGenres);
-	fTabs->TabAt(3)->SetLabel(B_TRANSLATE("Genres"));
-	fTabs->AddTab(fGaps);
-	fTabs->TabAt(4)->SetLabel(B_TRANSLATE("Fill gaps"));
-	fTabs->AddTab(fVerify);
-	fTabs->TabAt(5)->SetLabel(B_TRANSLATE("Verify rips"));
-	fTabs->AddTab(fDupes);
-	fTabs->TabAt(6)->SetLabel(B_TRANSLATE("Duplicates"));
+	fTabs->AddTab(fAlbumsSplit);
+	fTodo->SetName(B_TRANSLATE("To do"));
 	fTabs->AddTab(fTodo);
-	fTabs->TabAt(7)->SetLabel(B_TRANSLATE("To do"));
+	fGenres->SetName(B_TRANSLATE("Library"));
+	GenreEditor* genreTabs = new GenreEditor(BMessenger(this), kMsgGenresChanged, false);
+	genreTabs->SetName(B_TRANSLATE("Genres"));
+	genreTabs->AddTab(fGenres);
+	fTabs->AddTab(genreTabs);
+	fDupes->SetName(B_TRANSLATE("Duplicates"));
+	fTabs->AddTab(fDupes);
+	fFolders->SetName(B_TRANSLATE("Folders"));
 	fTabs->AddTab(fFolders);
-	fTabs->TabAt(8)->SetLabel(B_TRANSLATE("Folders"));
+	fHistory->SetName(B_TRANSLATE("History"));
 	fTabs->AddTab(fHistory);
-	fTabs->TabAt(9)->SetLabel(B_TRANSLATE("History"));
 
 	BLayoutBuilder::Group<>(this, B_VERTICAL, 0)
 		.Add(bar)
@@ -124,9 +143,15 @@ MainWindow::MainWindow()
 	fTabs->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNLIMITED));
 	GetLayout()->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNLIMITED));
 	BScreen screen(this);
-	ResizeTo(std::min(be_plain_font->Size() * 90, screen.Frame().Width() - 60),
-		std::min(be_plain_font->Size() * 72, screen.Frame().Height() - 90));
-	CenterOnScreen();
+	if (gSettings.frame.IsValid() && screen.Frame().Contains(gSettings.frame.LeftTop())) {
+		MoveTo(gSettings.frame.LeftTop());
+		ResizeTo(std::min(gSettings.frame.Width(), screen.Frame().Width() - 20),
+			std::min(gSettings.frame.Height(), screen.Frame().Height() - 40));
+	} else {
+		ResizeTo(std::min(be_plain_font->Size() * 90, screen.Frame().Width() - 60),
+			std::min(be_plain_font->Size() * 72, screen.Frame().Height() - 90));
+		CenterOnScreen();
+	}
 }
 
 
@@ -145,7 +170,7 @@ MainWindow::_BuildMenus(BMenu* bar)
 	fFolderMenu = new BMenu(B_TRANSLATE("Remove music folder"));
 	file->AddItem(fFolderMenu);
 	file->AddItem(new BMenuItem(B_TRANSLATE("Rescan library"), new BMessage(kMsgRescan), 'R'));
-	file->AddItem(new BMenuItem(B_TRANSLATE("Look up matches"), new BMessage(kMsgLookUp), 'L'));
+	file->AddItem(new BMenuItem(B_TRANSLATE("Look up details"), new BMessage(kMsgLookUp), 'L'));
 	file->AddItem(new BMenuItem(B_TRANSLATE("Advanced tagging" B_UTF8_ELLIPSIS),
 		new BMessage(kMsgAdvanced), 'T'));
 	file->AddSeparatorItem();
@@ -182,8 +207,6 @@ MainWindow::_BuildMenus(BMenu* bar)
 	}
 	options->AddItem(fId3Menu);
 	options->AddSeparatorItem();
-	options->AddItem(new BMenuItem(B_TRANSLATE("Genres" B_UTF8_ELLIPSIS),
-		new BMessage(kMsgShowGenres)));
 	options->AddItem(new BMenuItem(B_TRANSLATE("Show welcome guide"),
 		new BMessage(kMsgShowWelcome)));
 	bar->AddItem(options);
@@ -201,6 +224,12 @@ bool
 MainWindow::QuitRequested()
 {
 	fCancelIndex = true;
+	gSettings.frame = Frame();
+	for (int32 i = 0; i < 3; i++)
+		gSettings.weights[i] = fIdentify->SelectionSplit()->ItemWeight(i);
+	gSettings.weights[3] = fAlbumsSplit->ItemWeight((int32)0);
+	gSettings.weights[4] = fAlbumsSplit->ItemWeight((int32)1);
+	SaveSettings(gSettings);
 	if (fFolderWindow != NULL && fFolderWindow->Lock())
 		fFolderWindow->Quit();
 	be_app->PostMessage(B_QUIT_REQUESTED);
@@ -241,31 +270,35 @@ void
 MainWindow::_ShowTab()
 {
 	switch (fTabs->Selection()) {
+		case 0:
+			switch (fAlbumTabs->Selection()) {
+				case 1:
+					fArt->Show(fIdentify->Picked());
+					break;
+				case 2:
+					fGain->Show(fIdentify->Picked(), fIdentify->Scope());
+					break;
+				case 3:
+					fGaps->Show(fIdentify->Scope());
+					break;
+				case 4:
+					fVerify->Show(fIdentify->Scope());
+					break;
+			}
+			break;
 		case 1:
-			fArt->Show(fIdentify->CurrentAlbum());
+			fTodo->Show(fIdentify->Primaries());
 			break;
 		case 2:
-			fGain->Show(fIdentify->CurrentAlbum(), fIdentify->Albums());
-			break;
-		case 3:
 			fGenres->Show(fIdentify->Albums());
 			break;
-		case 4:
-			fGaps->Show(fIdentify->Albums());
-			break;
-		case 5:
-			fVerify->Show(fIdentify->Albums());
-			break;
-		case 6:
+		case 3:
 			fDupes->Show(fIdentify->Albums());
 			break;
-		case 7:
-			fTodo->Show(fIdentify->Albums());
-			break;
-		case 8:
+		case 4:
 			fFolders->Preview(fIdentify->Albums());
 			break;
-		case 9:
+		case 5:
 			fHistory->Refresh();
 			break;
 	}
@@ -335,7 +368,7 @@ MainWindow::MessageReceived(BMessage* message)
 			}
 			if (allKnown) {
 				fDupes->Focus(known);
-				fTabs->Select(6);
+				fTabs->Select(3);
 				Activate();
 			} else
 				_AddFolder(message);
@@ -384,8 +417,23 @@ MainWindow::MessageReceived(BMessage* message)
 
 		case kMsgShowAlbum:
 			fTabs->Select(0);
+			if (message->HasInt32("tab"))
+				fAlbumTabs->Select(message->GetInt32("tab", 0));
 			fIdentify->SelectAlbum(message->GetString("folder", ""));
 			break;
+
+		case kMsgShowAlbums:
+		{
+			std::vector<BString> folders;
+			BString folder;
+			for (int32 i = 0; message->FindString("folder", i, &folder) == B_OK; i++)
+				folders.push_back(folder);
+			fTabs->Select(0);
+			fAlbumTabs->Select(message->GetInt32("tab", 0));
+			fIdentify->SelectAlbums(folders);
+			fMeasureAfter = message->GetBool("start", false);
+			break;
+		}
 
 		case kMsgTabChanged:
 			_ShowTab();
@@ -413,21 +461,22 @@ MainWindow::MessageReceived(BMessage* message)
 			break;
 		}
 
-		case kMsgShowGenres:
-		{
-			BMessenger existing = fGenresWindow;
-			if (existing.IsValid() && existing.LockTarget()) {
-				BWindow* open = dynamic_cast<BWindow*>(existing.Target(NULL));
-				if (open != NULL)
-					open->Activate();
-				open->Unlock();
-				break;
-			}
-			GenresWindow* window = new GenresWindow(BMessenger(this));
-			fGenresWindow = BMessenger(window);
-			window->Show();
+		case kMsgScopeChanged:
+			// several changes arrive together when a selection is made; show the tab once
+			delete fScopeRunner;
+			fScopeRunner = new BMessageRunner(BMessenger(this), new BMessage(kMsgScopeSettled),
+				250000, 1);
 			break;
-		}
+
+		case kMsgScopeSettled:
+			delete fScopeRunner;
+			fScopeRunner = NULL;
+			_ShowTab();
+			if (fMeasureAfter) {
+				fMeasureAfter = false;
+				fGain->MeasureAll();
+			}
+			break;
 
 		case kMsgGenresChanged:
 			_ShowTab();

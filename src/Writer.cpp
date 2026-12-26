@@ -274,26 +274,41 @@ Apply(const WriteJob& job, const WriteOptions& options, BString& error)
 	TagInfo newTags;
 	uint64 hashAfter = 0;
 	int64 bytesAfter = 0;
-	bool good = status == B_OK && ReadTags(temp.String(), newTags) == B_OK
-		&& PayloadHash(temp.String(), hashAfter, bytesAfter) == B_OK
-		&& hashAfter == hashBefore && bytesAfter == bytesBefore
-		&& newTags.lengthMs == oldTags.lengthMs && newTags.sampleRate == oldTags.sampleRate
-		&& newTags.channels == oldTags.channels;
-	for (int i = 0; good && i < F_COUNT; i++) {
+	const char* why = NULL;
+	if (status != B_OK)
+		why = "the attributes couldn't be written to it";
+	else if (ReadTags(temp.String(), newTags) != B_OK)
+		why = "its tags couldn't be read back";
+	else if (PayloadHash(temp.String(), hashAfter, bytesAfter) != B_OK || hashAfter != hashBefore
+		|| bytesAfter != bytesBefore)
+		why = "the sound data changed";
+	else if (newTags.lengthMs != oldTags.lengthMs || newTags.sampleRate != oldTags.sampleRate
+		|| newTags.channels != oldTags.channels)
+		why = "its length or format changed";
+	BString wrong;
+	for (int i = 0; why == NULL && i < F_COUNT; i++) {
 		if (job.tags[i].IsEmpty())
 			continue;
+		bool same;
 		if (job.tags[i] == kRemove)
-			good = newTags.values[i].IsEmpty();
+			same = newTags.values[i].IsEmpty();
 		else if (kFields[i].kind == KIND_NUMBER || kFields[i].kind == KIND_ID)
-			good = SameValue((Field)i, newTags.values[i], job.tags[i]);
+			same = SameValue((Field)i, newTags.values[i], job.tags[i]);
 		else
-			good = newTags.values[i] == job.tags[i];
+			same = newTags.values[i] == job.tags[i];
+		if (!same) {
+			wrong.SetToFormat("%s came back as \"%s\" instead of \"%s\"", kFields[i].label,
+				newTags.values[i].String(), job.tags[i].String());
+			why = wrong.String();
+		}
 	}
-	good = good && (job.cover.IsEmpty() || newTags.hasCover);
-	if (!good) {
+	if (why == NULL && !job.cover.IsEmpty() && !newTags.hasCover)
+		why = "the cover art didn't stay in";
+	if (why != NULL) {
 		BEntry(temp.String()).Remove();
 		EndJournal(journal);
-		error = "the rewritten copy didn't check out, so the original was left alone";
+		error.SetToFormat("the rewritten copy didn't check out (%s), so the original was left alone",
+			why);
 		return B_BAD_DATA;
 	}
 	Fault(4);
