@@ -1,6 +1,6 @@
 # Pantry
 
-Identify, tag and organise a music library on Haiku.
+Identify, tag and organise a music library on Haiku. See the [user guide](docs/user-guide.md).
 
 Pantry reads the tags inside your files and the attributes Haiku keeps on them,
 finds albums on MusicBrainz, and shows what it would change beside what is there
