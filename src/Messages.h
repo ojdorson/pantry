@@ -51,6 +51,9 @@ const uint32 kMsgRemoveFolder = 'rmFd';
 const uint32 kMsgShowGenres = 'shGn';
 const uint32 kMsgAdvanced = 'adTg';
 const uint32 kMsgGenresChanged = 'gnCg';
+const uint32 kMsgSetCompilations = 'stCo';	// "name"
+const uint32 kMsgShowPreferences = 'shPf';
+const uint32 kMsgShowGuide = 'shGd';
 const uint32 kMsgScopeChanged = 'scCh';		// what the top section selects changed
 const uint32 kMsgScopeSettled = 'scSt';
 

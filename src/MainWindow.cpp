@@ -41,6 +41,8 @@
 #include "ReplayGainView.h"
 #include "TodoView.h"
 #include "Version.h"
+#include "PreferencesWindow.h"
+#include "UserGuideWindow.h"
 #include "WelcomeWindow.h"
 
 
@@ -164,6 +166,18 @@ MainWindow::~MainWindow()
 void
 MainWindow::_BuildMenus(BMenu* bar)
 {
+	BMenu* app = new BMenu(B_TRANSLATE("App"));
+	app->AddItem(new BMenuItem(B_TRANSLATE("About Pantry"), new BMessage(B_ABOUT_REQUESTED)));
+	app->AddItem(new BMenuItem(B_TRANSLATE("User Guide"), new BMessage(kMsgShowGuide), 'H'));
+	app->AddSeparatorItem();
+	app->AddItem(new BMenuItem(B_TRANSLATE("Preferences" B_UTF8_ELLIPSIS),
+		new BMessage(kMsgShowPreferences), ','));
+	app->AddItem(new BMenuItem(B_TRANSLATE("Welcome guide" B_UTF8_ELLIPSIS),
+		new BMessage(kMsgShowWelcome)));
+	app->AddSeparatorItem();
+	app->AddItem(new BMenuItem(B_TRANSLATE("Quit"), new BMessage(B_QUIT_REQUESTED), 'Q'));
+	bar->AddItem(app);
+
 	BMenu* file = new BMenu(B_TRANSLATE("Library"));
 	file->AddItem(new BMenuItem(B_TRANSLATE("Add music folder" B_UTF8_ELLIPSIS),
 		new BMessage(kMsgAddFolder), 'O'));
@@ -184,32 +198,7 @@ MainWindow::_BuildMenus(BMenu* bar)
 		queries->AddItem(new BMenuItem(query.name, open));
 	}
 	file->AddItem(queries);
-	file->AddSeparatorItem();
-	file->AddItem(new BMenuItem(B_TRANSLATE("About Pantry"), new BMessage(B_ABOUT_REQUESTED)));
-	file->AddItem(new BMenuItem(B_TRANSLATE("Quit"), new BMessage(B_QUIT_REQUESTED), 'Q'));
 	bar->AddItem(file);
-
-	BMenu* options = new BMenu(B_TRANSLATE("Options"));
-	fTwinsItem = new BMenuItem(B_TRANSLATE("Write both Audio: and Media: attributes"),
-		new BMessage(kMsgToggleTwins));
-	fTwinsItem->SetMarked(gSettings.twins);
-	options->AddItem(fTwinsItem);
-	fId3Menu = new BMenu(B_TRANSLATE("ID3 version for new tags"));
-	fId3Menu->SetRadioMode(true);
-	for (int version = 3; version <= 4; version++) {
-		BMessage* choose = new BMessage(kMsgId3Version);
-		choose->AddInt32("version", version);
-		BString label;
-		label.SetToFormat("ID3v2.%d", version);
-		BMenuItem* item = new BMenuItem(label.String(), choose);
-		item->SetMarked(gSettings.id3Version == version);
-		fId3Menu->AddItem(item);
-	}
-	options->AddItem(fId3Menu);
-	options->AddSeparatorItem();
-	options->AddItem(new BMenuItem(B_TRANSLATE("Show welcome guide"),
-		new BMessage(kMsgShowWelcome)));
-	bar->AddItem(options);
 
 	// menu items are rebuilt when folders change
 	for (const BString& folder : gSettings.folders) {
@@ -440,9 +429,36 @@ MainWindow::MessageReceived(BMessage* message)
 			break;
 
 		case kMsgToggleTwins:
-			gSettings.twins = !gSettings.twins;
-			fTwinsItem->SetMarked(gSettings.twins);
+			gSettings.twins = message->GetBool("value", !gSettings.twins);
 			SaveSettings(gSettings);
+			break;
+
+		case kMsgSetCompilations:
+		{
+			BString name = message->GetString("name", "");
+			if (!name.IsEmpty()) {
+				gSettings.compilations = name;
+				SaveSettings(gSettings);
+			}
+			break;
+		}
+
+		case kMsgShowPreferences:
+			if (fPreferences == NULL)
+				fPreferences = new PreferencesWindow(BMessenger(this));
+			if (fPreferences->IsHidden())
+				fPreferences->Show();
+			fPreferences->Activate();
+			break;
+
+		case kMsgShowGuide:
+			if (fGuide.IsValid())
+				fGuide.SendMessage(kMsgGuideShow);
+			else {
+				UserGuideWindow* guide = new UserGuideWindow("Pantry", "pantry");
+				fGuide = BMessenger(guide);
+				guide->Show();
+			}
 			break;
 
 		case kMsgId3Version:

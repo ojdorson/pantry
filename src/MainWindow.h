@@ -59,8 +59,8 @@ private:
 			bool				fMeasureAfter = false;
 			BFilePanel*			fPanel = NULL;
 			FolderListWindow*	fFolderWindow = NULL;
-			BMenuItem*			fTwinsItem;
-			BMenu*				fId3Menu;
+			BWindow*			fPreferences = NULL;
+			BMessenger			fGuide;
 			BMenu*				fFolderMenu;
 			std::atomic<bool>	fCancelIndex;
 };
