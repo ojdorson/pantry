@@ -245,8 +245,12 @@ FindReleases(const Album& album, std::vector<Proposal>& proposals)
 		return !a.release.date.IsEmpty()
 			&& (b.release.date.IsEmpty() || a.release.date < b.release.date);
 	});
-	if (namedMissing)
-		proposals.front().reason << ". The release the files name couldn't be fetched, so this "
-			"one comes from a search";
+	if (namedMissing) {
+		BString& reason = proposals.front().reason;
+		reason.Trim();
+		if (reason.EndsWith("."))
+			reason.Truncate(reason.Length() - 1);
+		reason << ". The release the files name couldn't be fetched, so this one comes from a search";
+	}
 	return B_OK;
 }

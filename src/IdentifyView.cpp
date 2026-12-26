@@ -1668,8 +1668,27 @@ IdentifyView::MessageReceived(BMessage* message)
 				break;
 			if (fCurrent.get() == NULL && message->what == kMsgApplyMatch)
 				_ApplyBatch();
-			else
+			else {
+				// a weak match is usually someone else's album: ask before it is written
+				auto proposal = fCurrent.get() != NULL ? fProposals.find(fCurrent->folder)
+					: fProposals.end();
+				if (message->what == kMsgApplyMatch && proposal != fProposals.end()
+						&& proposal->second.confidence < 55) {
+					BString text;
+					text.SetToFormat(B_TRANSLATE("This match is weak (%d%%): %s by %s. "
+						"It is probably a different album. Use it anyway?"),
+						(int)proposal->second.confidence,
+						proposal->second.release.title.String(),
+						proposal->second.release.artist.String());
+					BAlert* alert = new BAlert(B_TRANSLATE("Weak match"), text.String(),
+						B_TRANSLATE("Cancel"), B_TRANSLATE("Use it anyway"), NULL,
+						B_WIDTH_AS_USUAL, B_WARNING_ALERT);
+					alert->SetShortcut(0, B_ESCAPE);
+					if (alert->Go() == 0)
+						break;
+				}
 				_StartWork(message->what, fCurrent);
+			}
 			break;
 
 		case kMsgWorkProgress:
