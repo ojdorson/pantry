@@ -6,6 +6,7 @@
 #include <Node.h>
 #include <Path.h>
 
+#include <inttypes.h>
 #include <stdlib.h>
 #include <zlib.h>
 
@@ -14,6 +15,7 @@
 
 #include "AccurateRip.h"
 #include "CTDB.h"
+#include "Payload.h"
 #include "Process.h"
 
 
@@ -24,7 +26,7 @@ static const int32 kWavHeader = 44;
 static bool
 IsLossless(const BString& format)
 {
-	return format == "FLAC" || format == "WAV" || format == "M4A (Apple Lossless)";
+	return format == "FLAC" || format == "WAV" || format == "AIFF" || format == "M4A (Apple Lossless)";
 }
 
 
@@ -130,6 +132,28 @@ VerifyAlbum(const Album& album, const std::atomic<bool>* cancel)
 		return TrackNumber(*a) < TrackNumber(*b);
 	});
 
+	// a WAV file carries no checksum of its own; CD Masher keeps one of the audio in an
+	// attribute, so a change since the rip shows even if the disc isn't in the databases
+	BString changed;
+	for (const Track* track : ordered) {
+		if (track->tags.format != "WAV")
+			continue;
+		BNode node(track->path.String());
+		BString stored;
+		if (node.ReadAttrString("Rip:AudioHash", &stored) != B_OK || stored.IsEmpty())
+			continue;
+		uint64 hash = 0;
+		int64 bytes = 0;
+		BString now;
+		if (PayloadHash(track->path.String(), hash, bytes) == B_OK)
+			now.SetToFormat("%016" B_PRIx64, hash);
+		if (now != stored) {
+			if (!changed.IsEmpty())
+				changed << ", ";
+			changed << TrackNumber(*track);
+		}
+	}
+
 	BPath temp;
 	find_directory(B_SYSTEM_TEMP_DIRECTORY, &temp);
 	BString folder;
@@ -218,6 +242,12 @@ VerifyAlbum(const Album& album, const std::atomic<bool>* cancel)
 	for (const BString& wav : wavs)
 		BEntry(wav.String()).Remove();
 	BEntry(folder.String()).Remove();
+	if (!changed.IsEmpty()) {
+		if (!result.note.IsEmpty())
+			result.note << ". ";
+		result.note << "The audio of track " << changed
+			<< " is not what CD Masher saved (its stored checksum no longer matches)";
+	}
 	return result;
 }
 

@@ -280,6 +280,8 @@ IdentifyView::IdentifyView()
 		B_TRUNCATE_END), 3);
 	fSummary->AddColumn(new BStringColumn(B_TRANSLATE("Confidence"), em * 7, em * 4, em * 12,
 		B_TRUNCATE_END, B_ALIGN_RIGHT), 4);
+	fSummary->AddColumn(new BStringColumn(B_TRANSLATE("Files and release"), em * 20, em * 6,
+		em * 60, B_TRUNCATE_END), 5);
 	fSummary->SetSortingEnabled(false);
 	fSummary->SetInvocationMessage(new BMessage(kMsgShowAlbum));
 	fSummaryNote = new BStringView("summaryNote", "");
@@ -818,10 +820,33 @@ IdentifyView::_ShowSummary()
 	int32 confident = 0;
 	std::vector<AlbumPointer> albums = Picked();
 	for (const AlbumPointer& album : albums) {
-		BString state, match;
+		BString state, match, verdict;
 		int32 confidence = 0;
 		auto proposal = fProposals.find(album->folder);
 		if (proposal != fProposals.end()) {
+			int32 differ = 0, missing = 0;
+			for (size_t t = 0; t < album->tracks.size() && t < proposal->second.match.size(); t++) {
+				if (proposal->second.match[t] < 0) {
+					missing++;
+					continue;
+				}
+				for (int f = 0; f < F_MB_RELEASE; f++) {
+					if (WouldChange(album->tracks[t], proposal->second.values[t], f)) {
+						differ++;
+						break;
+					}
+				}
+			}
+			if (differ == 0 && missing == 0)
+				verdict = B_TRANSLATE("Agree");
+			else {
+				verdict.SetToFormat(B_TRANSLATE("%d tracks differ"), (int)differ);
+				if (missing > 0) {
+					BString extra;
+					extra.SetToFormat(B_TRANSLATE(", %d not on the release"), (int)missing);
+					verdict << extra;
+				}
+			}
 			confidence = proposal->second.confidence;
 			match = proposal->second.release.title;
 			state = confidence >= 80 ? B_TRANSLATE("Identified") : B_TRANSLATE("Needs review");
@@ -840,6 +865,11 @@ IdentifyView::_ShowSummary()
 		if (confidence > 0)
 			percent << confidence << "%";
 		row->SetField(new BStringField(percent), 4);
+		if (album->differing > 0 && verdict.IsEmpty()) {
+			verdict.SetToFormat(B_TRANSLATE("tags and attributes differ on %d"),
+				(int)album->differing);
+		}
+		row->SetField(new BStringField(verdict), 5);
 		fSummary->AddRow(row);
 		fSummaryRows[row] = album->folder;
 	}
