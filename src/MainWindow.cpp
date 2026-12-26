@@ -41,6 +41,7 @@
 #include "ReplayGainView.h"
 #include "TodoView.h"
 #include "Version.h"
+#include "BackupPrompt.h"
 #include "PreferencesWindow.h"
 #include "UserGuideWindow.h"
 #include "WelcomeWindow.h"
@@ -248,6 +249,11 @@ MainWindow::_AddFolder(const BMessage* message)
 		fFolderMenu->AddItem(new BMenuItem(folder.String(), remove));
 	}
 	SaveSettings(gSettings);
+	if (!gSettings.backupAsked && !gSettings.folders.empty()) {
+		gSettings.backupAsked = true;
+		SaveSettings(gSettings);
+		OfferBackup("Pantry");
+	}
 	if (fFolderWindow != NULL)
 		fFolderWindow->Refresh();
 	fTabs->Select(0);

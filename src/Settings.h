@@ -18,6 +18,7 @@ struct Settings {
 	bool					twins = true;		// write both the Audio: and Media: attributes
 	BString					compilations = "Compilations";
 	bool					welcomed = false;
+	bool					backupAsked = false;	// the back-up-first reminder was shown
 	BRect					frame;				// the main window; invalid until first closed
 	float					weights[5] = { 2, 3, 4, 1, 4 };	// the dividers: three lists, then selection and tabs
 };
