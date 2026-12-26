@@ -42,11 +42,16 @@ private:
 		int32					confidence = 0;
 		GapCounts				counts;
 		std::vector<WriteJob>	jobs;
+		AlbumPointer			album;
+		std::vector<Proposal>	candidates;	// weaker matches the person may choose from
+		BRow*					row = NULL;
 	};
 
 			void			_Fill();
 			void			_LookUp();
 			void			_Write();
+			void			_ChooseMatch();
+			void			_UseMatch(int32 result, int32 candidate);
 			void			_SetBusy(bool busy);
 
 			BMessenger		fIdentify;
@@ -56,6 +61,7 @@ private:
 			std::atomic<bool>	fCancel;
 			BColumnListView*	fList;
 			BButton*		fLookUp;
+			BButton*		fChoose;
 			BButton*		fWrite;
 			BButton*		fStop;
 			BStringView*	fStatus;

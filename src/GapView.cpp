@@ -5,6 +5,8 @@
 #include <ColumnListView.h>
 #include <ColumnTypes.h>
 #include <LayoutBuilder.h>
+#include <MenuItem.h>
+#include <PopUpMenu.h>
 #include <StatusBar.h>
 #include <StringView.h>
 
@@ -21,6 +23,8 @@
 
 static const uint32 kGapLookUp = 'gpLk';
 static const uint32 kGapWrite = 'gpWr';
+static const uint32 kGapChoose = 'gpCh';
+static const uint32 kGapPicked = 'gpPk';
 static const uint32 kGapStop = 'gpSt';
 static const uint32 kGapResult = 'gpRs';
 static const uint32 kGapLookedUp = 'gpLd';
@@ -56,6 +60,9 @@ GapView::GapView(const BMessenger& identify)
 	fList->SetSortingEnabled(false);
 
 	fLookUp = new BButton("lookup", B_TRANSLATE("Look up the gaps"), new BMessage(kGapLookUp));
+	fChoose = new BButton("choose", B_TRANSLATE("Use another match" B_UTF8_ELLIPSIS),
+		new BMessage(kGapChoose));
+	fChoose->SetEnabled(false);
 	fWrite = new BButton("write", B_TRANSLATE("Fill them in"), new BMessage(kGapWrite));
 	fWrite->SetEnabled(false);
 	fStop = new BButton("stop", B_TRANSLATE("Stop"), new BMessage(kGapStop));
@@ -73,6 +80,7 @@ GapView::GapView(const BMessenger& identify)
 		.Add(fList)
 		.AddGroup(B_HORIZONTAL)
 			.Add(fLookUp)
+			.Add(fChoose)
 			.Add(fWrite)
 			.Add(fStop)
 			.Add(fStatus)
@@ -92,6 +100,7 @@ GapView::AttachedToWindow()
 {
 	BView::AttachedToWindow();
 	fLookUp->SetTarget(this);
+	fChoose->SetTarget(this);
 	fWrite->SetTarget(this);
 	fStop->SetTarget(this);
 }
@@ -181,6 +190,10 @@ GapView::_LookUp()
 				result->confidence = proposals.front().confidence;
 				result->note.SetToFormat(B_TRANSLATE("The best match is only %s: %s"),
 					ConfidenceWord(result->confidence), proposals.front().release.title.String());
+				result->album = album;
+				result->candidates = proposals;
+				if (result->candidates.size() > 5)
+					result->candidates.resize(5);
 			} else {
 				const Proposal& best = proposals.front();
 				result->confidence = best.confidence;
@@ -257,6 +270,96 @@ GapView::_Write()
 
 
 void
+GapView::_ChooseMatch()
+{
+	BRow* selected = fList->CurrentSelection();
+	int32 index = -1;
+	for (size_t i = 0; i < fResults.size(); i++) {
+		if (fResults[i]->row == selected)
+			index = i;
+	}
+	if (index < 0 || fResults[index]->candidates.empty()) {
+		fStatus->SetText(B_TRANSLATE("Select an album marked as a weak match first."));
+		return;
+	}
+	const Result& result = *fResults[index];
+	BPopUpMenu* menu = new BPopUpMenu("matches", false, false);
+	menu->SetAsyncAutoDestruct(true);
+	for (size_t i = 0; i < result.candidates.size(); i++) {
+		const Proposal& proposal = result.candidates[i];
+		const MBRelease& release = proposal.release;
+		BString label;
+		label.SetToFormat(B_TRANSLATE("%s, %s (%s %s, %d tracks): %s"), release.title.String(),
+			release.artist.String(), release.date.String(), release.country.String(),
+			(int)release.tracks.size(), ConfidenceWord(proposal.confidence));
+		BMessage* picked = new BMessage(kGapPicked);
+		picked->AddInt32("result", index);
+		picked->AddInt32("candidate", i);
+		menu->AddItem(new BMenuItem(label, picked));
+	}
+	menu->SetTargetForItems(this);
+	menu->Go(fChoose->ConvertToScreen(BPoint(0, fChoose->Bounds().Height())), true, true, true);
+}
+
+
+void
+GapView::_UseMatch(int32 resultIndex, int32 candidateIndex)
+{
+	if (resultIndex < 0 || resultIndex >= (int32)fResults.size())
+		return;
+	Result& result = *fResults[resultIndex];
+	if (candidateIndex < 0 || candidateIndex >= (int32)result.candidates.size())
+		return;
+	Proposal proposal = result.candidates[candidateIndex];
+	// the person chose it; each track still has to be the same recording to be filled
+	proposal.confidence = 100;
+	result.jobs.clear();
+	result.counts = GapCounts();
+	GenreList genres = GenreList::Make(UserGenres());
+	FindGaps(*result.album, proposal, genres, result.jobs, result.counts);
+	result.confidence = 100;
+	if (result.jobs.empty())
+		result.note.SetToFormat(B_TRANSLATE("Nothing to fill in from: %s"),
+			proposal.release.title.String());
+	else
+		result.note.SetToFormat(B_TRANSLATE("Your choice: %s"), proposal.release.title.String());
+	if (result.counts.skipped > 0) {
+		BString extra;
+		extra.SetToFormat(B_TRANSLATE(" (%d tracks left alone)"), (int)result.counts.skipped);
+		result.note << extra;
+	}
+	result.candidates.clear();
+
+	auto count = [](int32 n) {
+		BString text;
+		if (n > 0)
+			text << n;
+		return text;
+	};
+	result.row->SetField(new BStringField(count(result.counts.composer)), 2);
+	result.row->SetField(new BStringField(count(result.counts.isrc)), 3);
+	result.row->SetField(new BStringField(count(result.counts.recording)), 4);
+	result.row->SetField(new BStringField(count(result.counts.genre)), 5);
+	result.row->SetField(new BStringField(result.note), 6);
+	fList->UpdateRow(result.row);
+
+	int32 jobs = 0, albums = 0;
+	bool choices = false;
+	for (const std::shared_ptr<Result>& other : fResults) {
+		jobs += other->jobs.size();
+		albums += !other->jobs.empty();
+		choices = choices || !other->candidates.empty();
+	}
+	fWrite->SetEnabled(jobs > 0);
+	fChoose->SetEnabled(choices);
+	BString text;
+	text.SetToFormat(B_TRANSLATE("%d tracks on %d albums can be filled in."), (int)jobs,
+		(int)albums);
+	fStatus->SetText(text);
+}
+
+
+void
 GapView::MessageReceived(BMessage* message)
 {
 	switch (message->what) {
@@ -299,13 +402,26 @@ GapView::MessageReceived(BMessage* message)
 			row->SetField(new BStringField(count(result->counts.genre)), 5);
 			row->SetField(new BStringField(result->note), 6);
 			fList->AddRow(row);
+			result->row = row;
 			break;
 		}
+
+		case kGapChoose:
+			_ChooseMatch();
+			break;
+
+		case kGapPicked:
+			_UseMatch(message->GetInt32("result", -1), message->GetInt32("candidate", -1));
+			break;
 
 		case kGapLookedUp:
 		{
 			_SetBusy(false);
 			int32 jobs = 0, albums = 0;
+			bool choices = false;
+			for (const std::shared_ptr<Result>& result : fResults)
+				choices = choices || !result->candidates.empty();
+			fChoose->SetEnabled(choices);
 			for (const std::shared_ptr<Result>& result : fResults) {
 				jobs += result->jobs.size();
 				albums += !result->jobs.empty();
@@ -336,6 +452,7 @@ GapView::MessageReceived(BMessage* message)
 			fResults.clear();
 			fList->Clear();
 			_SetBusy(false);
+			fChoose->SetEnabled(false);
 			fWrite->SetEnabled(false);
 			BString text;
 			text.SetToFormat(B_TRANSLATE("%d tracks filled in. They can be undone in History."),
