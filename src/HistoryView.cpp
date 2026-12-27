@@ -8,6 +8,8 @@
 #include <DateTimeFormat.h>
 #include <LayoutBuilder.h>
 #include <Path.h>
+
+#include <string.h>
 #include <StringView.h>
 
 #include "App.h"
@@ -96,11 +98,20 @@ HistoryView::Refresh()
 		const HistoryEntry& entry = fEntries[group.front()];
 		BString when;
 		format.Format(when, entry.time, B_MEDIUM_DATE_FORMAT, B_SHORT_TIME_FORMAT);
-		BString where(entry.path);
-		if (group.size() > 1) {
-			BPath folder(entry.path.String());
-			folder.GetParent(&folder);
-			where.SetToFormat(B_TRANSLATE("%s (%d files)"), folder.Path(), (int)group.size());
+		// "Artist - Album" from the folders the file is in; the file's own name when alone
+		BPath folder(entry.path.String());
+		folder.GetParent(&folder);
+		BString album(folder.Leaf());
+		BPath parent;
+		BString where;
+		if (folder.GetParent(&parent) == B_OK && strcmp(parent.Path(), "/") != 0)
+			where << parent.Leaf() << " - ";
+		where << album;
+		if (group.size() > 1)
+			where.SetToFormat(B_TRANSLATE("%s (%d files)"), where.String(), (int)group.size());
+		else {
+			BPath file(entry.path.String());
+			where << " / " << file.Leaf();
 		}
 		BRow* row = new BRow();
 		row->SetField(new BStringField(when), 0);

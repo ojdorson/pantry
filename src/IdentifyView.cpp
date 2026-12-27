@@ -1019,7 +1019,11 @@ IdentifyView::_ShowDetail()
 		const Track& track = album.tracks[i];
 		BRow* row = new BRow();
 		row->SetField(new MarkedField(track.tags.values[F_TRACK], look[i]), kTrackColumnNumber);
-		BString title = track.tags.values[F_TITLE].IsEmpty() ? track.name : track.tags.values[F_TITLE];
+		BString title = track.tags.values[F_TITLE];
+		if (title.IsEmpty()) {
+			// no title in the file: its name, shown as what it is
+			title.SetToFormat(B_TRANSLATE("(no title) %s"), track.name.String());
+		}
 		row->SetField(new MarkedField(title, look[i]), kTrackColumnTitle);
 		for (int32 f = 0; f < kFormatCount; f++) {
 			row->SetField(new BStringField((formats[i] & (1u << f)) != 0 ? B_UTF8_BULLET : ""),
