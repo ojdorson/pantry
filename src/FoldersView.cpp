@@ -19,6 +19,7 @@
 #include <thread>
 
 #include "App.h"
+#include "BackupPrompt.h"
 #include "Layout.h"
 #include "Messages.h"
 #include "Writer.h"
@@ -146,6 +147,7 @@ FoldersView::MessageReceived(BMessage* message)
 		{
 			if (fBusy)
 				break;
+			OfferBackup("Pantry");
 			fBusy = true;
 			fMove->SetEnabled(false);
 			std::vector<Move> moves;

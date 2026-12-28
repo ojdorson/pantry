@@ -42,6 +42,7 @@
 #include "TodoView.h"
 #include "Version.h"
 #include "BackupPrompt.h"
+#include "OfferApp.h"
 #include "PreferencesWindow.h"
 #include "UserGuideWindow.h"
 #include "WelcomeWindow.h"
@@ -199,6 +200,9 @@ MainWindow::_BuildMenus(BMenu* bar)
 		queries->AddItem(new BMenuItem(query.name, open));
 	}
 	file->AddItem(queries);
+	file->AddSeparatorItem();
+	file->AddItem(new BMenuItem(B_TRANSLATE("Open Dumbwaiter"), new BMessage(kMsgOpenDumbwaiter)));
+	file->AddItem(new BMenuItem(B_TRANSLATE("Open CD Masher"), new BMessage(kMsgOpenCDMasher)));
 	bar->AddItem(file);
 
 	// menu items are rebuilt when folders change
@@ -249,11 +253,8 @@ MainWindow::_AddFolder(const BMessage* message)
 		fFolderMenu->AddItem(new BMenuItem(folder.String(), remove));
 	}
 	SaveSettings(gSettings);
-	if (!gSettings.backupAsked && !gSettings.folders.empty()) {
-		gSettings.backupAsked = true;
-		SaveSettings(gSettings);
+	if (!gSettings.folders.empty())
 		OfferBackup("Pantry");
-	}
 	if (fFolderWindow != NULL)
 		fFolderWindow->Refresh();
 	fTabs->Select(0);
@@ -518,6 +519,14 @@ MainWindow::MessageReceived(BMessage* message)
 
 		case kMsgShowWelcome:
 			(new WelcomeWindow(BMessenger(this)))->Show();
+			break;
+
+		case kMsgOpenDumbwaiter:
+			OpenOrInstallApp(kDumbwaiterApp);
+			break;
+
+		case kMsgOpenCDMasher:
+			OpenOrInstallApp(kCDMasherApp);
 			break;
 
 		case kMsgSetUpIndexes:

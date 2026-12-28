@@ -36,6 +36,7 @@
 #include <thread>
 
 #include "App.h"
+#include "BackupPrompt.h"
 #include "Compare.h"
 #include "FieldPane.h"
 #include "Lists.h"
@@ -1700,6 +1701,7 @@ IdentifyView::MessageReceived(BMessage* message)
 		case kMsgToFiles:
 			if (fBusy)
 				break;
+			OfferBackup("Pantry");
 			if (fCurrent.get() == NULL && message->what == kMsgApplyMatch)
 				_ApplyBatch();
 			else {
