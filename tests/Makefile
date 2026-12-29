@@ -4,7 +4,7 @@ APP_MIME_SIG = application/x-vnd.OJDorson-PantryTest
 
 APP = History Indexes ReplayGain Cover QueryFile Writer Library \
 	MusicBrainz Matcher GapFill Reverify Discogs Combine Organize Playlist Layout Settings
-CORE = ../../mediamise-core
+CORE = ../shared
 SRCS = $(addprefix ../src/, $(addsuffix .cpp, $(APP))) \
 	$(CORE)/tags/Attributes.cpp $(CORE)/tags/Fields.cpp $(CORE)/tags/Payload.cpp \
 	$(CORE)/tags/Process.cpp $(CORE)/tags/TagIO.cpp $(CORE)/suite/Suite.cpp $(CORE)/verify/AccurateRip.cpp $(CORE)/verify/CTDB.cpp $(CORE)/genres/Genres.cpp $(CORE)/genres/DefaultGenres.cpp pantry-test.cpp

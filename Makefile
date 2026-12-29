@@ -2,7 +2,7 @@ NAME = Pantry
 TYPE = APP
 APP_MIME_SIG = application/x-vnd.OJDorson-Pantry
 
-CORE = ../mediamise-core
+CORE = shared
 SRCS = $(CORE)/tags/Attributes.cpp $(CORE)/tags/Fields.cpp $(CORE)/tags/Payload.cpp \
 	$(CORE)/tags/Process.cpp $(CORE)/tags/TagIO.cpp $(CORE)/suite/Suite.cpp \
 	$(CORE)/ui/BackupPrompt.cpp $(CORE)/ui/OfferApp.cpp $(CORE)/suite/Install.cpp $(CORE)/ui/GenreEditor.cpp $(CORE)/ui/GuideView.cpp $(CORE)/ui/UserGuideWindow.cpp $(CORE)/genres/Genres.cpp $(CORE)/genres/DefaultGenres.cpp \

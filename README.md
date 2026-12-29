@@ -19,7 +19,7 @@ Formats: MP3, FLAC, Ogg Vorbis, Opus, M4A (AAC and ALAC), WAV and AIFF.
 
 ## Building
 
-On Haiku, with `taglib2_devel` installed:
+On Haiku, with `taglib2_devel` and `zlib_devel` installed:
 
     make
 
