@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pantry user guide</title>
+<style>
+body { font-family: sans-serif; line-height: 1.5; margin: 0; color: #222; }
+main { max-width: 46em; margin: 0 auto; padding: 1em 1.5em 3em; }
+h1 { border-bottom: 3px solid #ff8a1f; padding-bottom: .2em; }
+h2 { border-bottom: 2px solid #ff8a1f; padding-bottom: .1em; margin-top: 2em; }
+h3 { color: #008e97; margin-top: 1.5em; }
+a { color: #008e97; }
+code, pre { font-family: monospace; background: #f2f2f2; }
+code { padding: 0 .25em; }
+pre { padding: .6em .8em; overflow-x: auto; }
+blockquote { margin: 1em 0; padding: .1em 1em; border-left: 4px solid #008e97;
+	background: #f2f8f8; }
+img { max-width: 100%; height: auto; border: 1px solid #ccc; }
+.pic { text-align: center; }
+nav { background: #f2f2f2; border: 1px solid #ccc; padding: .5em 1.2em; margin: 1em 0; }
+nav ul { margin: .3em 0; padding-left: 1.2em; columns: 2; }
+</style>
+</head>
+<body>
+<main>
+<h1>Pantry user guide</h1>
+<p>Pantry looks after the music you already have: it identifies albums, fixes and fills in their tags, tidies genres, checks rips, finds duplicates and puts files where their tags say they belong. It never changes a file without showing you what will change first, and every change can be undone from History.</p>
+
+<nav>
+<strong>Contents</strong>
+<ul>
+<li><a href="#before-you-start">Before you start</a></li>
+<li><a href="#adding-your-music">Adding your music</a></li>
+<li><a href="#the-albums-tab">The Albums tab</a></li>
+<li><a href="#to-do">To do</a></li>
+<li><a href="#genres">Genres</a></li>
+<li><a href="#duplicates">Duplicates</a></li>
+<li><a href="#folders">Folders</a></li>
+<li><a href="#history">History</a></li>
+<li><a href="#library-menu">Library menu</a></li>
+<li><a href="#questions">Questions</a></li>
+</ul>
+</nav>
+<h2 id="before-you-start">Before you start</h2>
+<ul><li>
+<strong>Keep a backup.</strong> Pantry writes into your files. The previews and the undo are careful, but a copy of your library is cheap insurance, and Dumbwaiter exists for that.
+</li><li>
+Pantry works with FLAC, Apple Lossless (M4A), MP3, AAC, Ogg Vorbis and Opus. It reads WAV and AIFF files too.
+</li><li>
+It writes two kinds of information: <strong>tags</strong> inside the files, which every player understands, and <strong>BFS attributes</strong>, which Tracker shows as columns and Find can search. An <strong>index</strong> makes an attribute searchable quickly. Pantry keeps the two in step and creates the indexes for you (Library &gt; Set up indexes).
+</li><li>
+Pantry writes the artist, album and similar fields under both their <code>Audio:</code> and <code>Media:</code> names, because Haiku's own apps use both. That is the "Write both Audio: and Media: attributes" choice in the Options menu.
+</li></ul>
+<h2 id="adding-your-music">Adding your music</h2>
+<p>Choose <strong>Library &gt; Add music folder</strong> (Alt+O). Pantry reads the files and lists the artists and albums. The folders you add are shared with CD Masher and Dumbwaiter, so you only do this once. <strong>Rescan library</strong> (Alt+R) reads them again after you change files outside Pantry.</p>
+<h2 id="the-albums-tab">The Albums tab</h2>
+<p>The top section is the selection: library folders, artists and albums. What you choose there is what the tabs below work on. A bold name means the album still has something for you to look at.</p>
+<h3 id="identify-and-tag">Identify and tag</h3>
+<ol><li>
+Choose <strong>Look up details</strong> (Alt+L). Pantry searches MusicBrainz for each album and scores the match.
+</li><li>
+The list shows the proposed release and a confidence. The words mean:
+<ul><li>
+<strong>Certain</strong>: the files already carry this release's ID.
+</li><li>
+<strong>Likely</strong>: titles and track counts agree very well.
+</li><li>
+<strong>Best guess</strong> and <strong>Weak</strong>: a possible match only; check it before you use it.
+</li></ul>
+</li><li>
+<strong>Apply confident matches</strong> writes the albums whose match is confident. Choose a single album to see it track by track: for each field the table shows what is <em>in the file</em>, what is <em>in the attributes</em> and what the release <em>proposes</em>. The <strong>Release</strong> menu lists other candidate releases; pick another one if the first is wrong.
+</li><li>
+<strong>Apply match</strong> writes the proposal. <strong>Look up in browser</strong> opens the release page.
+</li><li>
+<strong>Copy tags to attributes</strong> copies tags into the BFS attributes; <strong>Copy attributes to tags</strong> goes the other way. Pantry remembers what each side held last time, so it knows which one you changed, and asks when both changed.
+</li></ol>
+<h3 id="album-art">Album art</h3>
+<p>Shows the cover found at the Cover Art Archive. Choose a size for the lossless and lossy copies, use a file you have, or search the web (Pantry watches Downloads and the Desktop for the picture you save). The cover is embedded in every file of the album; saving a copy in the album folder is optional.</p>
+<h3 id="replaygain">ReplayGain</h3>
+<p>Measures loudness so players can play every album at the same level. Only tags are written; the sound is never changed. Each track gets a track gain and the album gets an album gain. Measure one album, or all albums without it.</p>
+<h3 id="fill-gaps">Fill gaps</h3>
+<p>Fills in what tracks lack: composer, ISRC, recording ID and genre. A value a file already has is never replaced, and a track gets values only when it is the very same recording as the release's track. An album whose best match is weak is left alone; select it and choose <strong>Use another match</strong> to pick the right release yourself.</p>
+<h3 id="verify-rips">Verify rips</h3>
+<p>For albums ripped from a CD in a lossless format, checks every track against the AccurateRip and CUETools databases without needing the disc. Only lookups are made; nothing is sent. <strong>Record the results</strong> saves them with the album.</p>
+<h2 id="to-do">To do</h2>
+<p>One row for each problem (tags and attributes differ, no ReplayGain, a file Pantry can't read), with the album and the action that fixes it. Double-click a row to open the album; the buttons at the top act on the rows you select.</p>
+<h2 id="genres">Genres</h2>
+<p>Pantry keeps one list of genre names for every MediaMise app, with sub-genres. A sub-genre is written with its parent ("Jazz; Acid Jazz"), and several genres are sorted and joined with "; ". Spellings are folded together: "hip hop" and "Hip Hop" become "Hip-Hop". The <strong>Genres</strong> tab shows the list; the <strong>Custom</strong> tab holds genres you add; the <strong>Library</strong> tab shows the genres your files use now and what each would become.</p>
+<p>Here you can see which genres in your files would change and choose which to apply. Genres that come from lookups (Fill gaps and Advanced tagging) are cleaned through the list only when the shared genre-list switch is on; it is off by default, and CD Masher's Genres tab turns it on for every app. A genre the list doesn't know, and words like "Misc", are written as <strong>Needs Research</strong> so they are easy to find; Fill gaps replaces them when a lookup has something better.</p>
+<h2 id="duplicates">Duplicates</h2>
+<p>Finds the same album twice in the same format. The folder with the fullest tags stays; the extras go to the Trash and can be put back.</p>
+<h2 id="folders">Folders</h2>
+<p>Shows where each file would move so that it sits in Artist/Album/NN - Title. Nothing moves until you press <strong>Move files</strong>. Multi-disc albums get a "Disc N" folder, and various-artists albums go in "Compilations".</p>
+<h2 id="history">History</h2>
+<p>Every change Pantry makes in the last 30 days, one row per file. Select rows and choose <strong>Undo</strong> to put the old values back.</p>
+<h2 id="library-menu">Library menu</h2>
+<p>Add and remove music folders, rescan, look up, <strong>Advanced tagging</strong> (Alt+T: combine MusicBrainz and Discogs for one album, choosing the source for each column), <strong>Set up indexes</strong>, <strong>Open query</strong> (saved Find queries), and Quit.</p>
+<h2 id="questions">Questions</h2>
+<p><strong>Why did Pantry not apply a match?</strong> Only confident matches are applied together. Check the others by hand.</p>
+<p><strong>Why are some albums "Needs review"?</strong> The best match was below the confidence Pantry trusts. Pick another release from the Release menu, or leave the album alone.</p>
+<p><strong>Does Pantry send my music anywhere?</strong> No. It sends album names, track counts and IDs to MusicBrainz and Discogs to find releases, and nothing else.</p>
+<p><strong>How do I undo a whole session?</strong> History lists everything; select all rows and choose Undo.</p>
+</main>
+</body>
+</html>

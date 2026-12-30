@@ -17,7 +17,7 @@ strip "$stage/apps/Pantry"
 xres -o "$stage/apps/Pantry" objects.*/Pantry.rsrc
 mimeset -f "$stage/apps/Pantry"
 ln -s ../../../../apps/Pantry "$stage/data/deskbar/menu/Applications/Pantry"
-cp README.md LICENSE docs/user-guide.md docs/release-notes.md "$stage/documentation/packages/pantry/"
+cp README.md LICENSE docs/user-guide.md docs/index.html docs/release-notes.md "$stage/documentation/packages/pantry/"
 cp packaging/PackageInfo "$stage/.PackageInfo"
 
 version=$(awk '$1 == "version" { print $2; exit }' packaging/PackageInfo)

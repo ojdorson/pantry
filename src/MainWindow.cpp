@@ -44,7 +44,7 @@
 #include "BackupPrompt.h"
 #include "OfferApp.h"
 #include "PreferencesWindow.h"
-#include "UserGuideWindow.h"
+#include "OpenGuide.h"
 #include "WelcomeWindow.h"
 
 
@@ -459,12 +459,9 @@ MainWindow::MessageReceived(BMessage* message)
 			break;
 
 		case kMsgShowGuide:
-			if (fGuide.IsValid())
-				fGuide.SendMessage(kMsgGuideShow);
-			else {
-				UserGuideWindow* guide = new UserGuideWindow("Pantry", "pantry");
-				fGuide = BMessenger(guide);
-				guide->Show();
+			if (!OpenGuide("pantry")) {
+				(new BAlert("guide", B_TRANSLATE("The user guide is installed with the "
+					"package, and isn't here."), B_TRANSLATE("OK")))->Go();
 			}
 			break;
 

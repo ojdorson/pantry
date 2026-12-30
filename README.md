@@ -23,6 +23,10 @@ On Haiku, with `taglib2_devel` and `zlib_devel` installed:
 
     make
 
+The user guide page, `docs/index.html`, is made from `docs/user-guide.md` with
+[haiku-userguide](https://github.com/ojdorson/haiku-userguide)'s `md2html.py` whenever the
+guide changes.
+
 `tests/` holds a command line driver and `run-tests.sh`, which builds a throwaway
 BFS disk image and checks reads, writes, undo, interrupted writes, scanning and
 speed against ffmpeg.

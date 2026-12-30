@@ -60,7 +60,6 @@ private:
 			BFilePanel*			fPanel = NULL;
 			FolderListWindow*	fFolderWindow = NULL;
 			BWindow*			fPreferences = NULL;
-			BMessenger			fGuide;
 			BMenu*				fFolderMenu;
 			std::atomic<bool>	fCancelIndex;
 };
