@@ -1,5 +1,5 @@
 name			pantry
-version			0.1.0~alpha3-1
+version			0.1.0~alpha3-2
 architecture	x86_64
 summary			"Music library manager"
 description		"Pantry identifies, tags and organises a music library. It reads the tags in your files and the attributes Haiku keeps on them, finds albums on MusicBrainz and shows what it would change next to what is there now. Nothing is written until you press a button, every change is logged and can be undone, and a file is never left half written."
